@@ -52,7 +52,7 @@ public class PolicyPredicateRegistry {
     }
 
     private void registerBuiltins() {
-        // â”€â”€ Ownership predicates â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ── Ownership predicates ────────────────────────────────────
         register("IS_ASSIGNEE", (request, params) -> {
             Object assigneeId = request.getPolicyContext().get("assigneeId");
             return assigneeId != null && assigneeId.equals(request.getUser().getId());
@@ -88,7 +88,7 @@ public class PolicyPredicateRegistry {
             return true;
         });
 
-        // â”€â”€ Resource state predicates â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ── Resource state predicates ───────────────────────────────
         register("RESOURCE_NOT_ARCHIVED", (request, params) -> {
             Object archived = request.getPolicyContext().get("archived");
             return !Boolean.TRUE.equals(archived);
@@ -104,7 +104,7 @@ public class PolicyPredicateRegistry {
             return orgStatus == null || "ACTIVE".equals(orgStatus);
         });
 
-        // â”€â”€ Task status predicates â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ── Task status predicates ──────────────────────────────────
         register("TASK_STATUS_EQUALS", (request, params) -> {
             Object taskStatus = request.getPolicyContext().get("taskStatus");
             if (taskStatus == null || params == null) return false;
@@ -118,7 +118,7 @@ public class PolicyPredicateRegistry {
             return !params.contains(taskStatus.toString());
         });
 
-        // â”€â”€ Guard predicates â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // ── Guard predicates ────────────────────────────────────────
         register("NOT_SELF", (request, params) -> {
             Object targetUserId = request.getPolicyContext().get("targetUserId");
             return targetUserId == null || !targetUserId.equals(request.getUser().getId());

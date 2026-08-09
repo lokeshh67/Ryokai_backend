@@ -24,7 +24,7 @@ public class Whiteboard {
     @Column(nullable = false)
     private String title;
 
-    // Base64 PNG data URL â€” periodic durability snapshot, not the live
+    // Base64 PNG data URL — periodic durability snapshot, not the live
     // draw stream. Live strokes travel over STOMP only.
     @Column(name = "snapshot_data_url", columnDefinition = "TEXT")
     private String snapshotDataUrl;

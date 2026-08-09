@@ -1,4 +1,4 @@
-﻿# Complete System Workflows & Sequence Diagrams
+# Complete System Workflows & Sequence Diagrams
 
 Back to **[Master Index](README.md)**
 
@@ -119,8 +119,12 @@ sequenceDiagram
 
 - **APIs**: POST /api/v1/organizations/{orgId}/exit (submit exit request), POST .../exit/{requestId}/approve, POST .../exit/{requestId}/reject, GET .../exit, GET .../exit/status ([ExitRequestController.java](../taskflow/src/main/java/com/example/taskflow/organization/membership/api/ExitRequestController.java))
 - **Domain**: Separated from workforce leave requests in V55 migration. Exit Requests handle organization membership termination, distinct from employee absence (leave).
-- **Execution**: Member submits exit request with reason â†’ Admin reviews â†’ Approve or reject with comment â†’ On approval, member's organization membership is terminated and active tasks are reassigned.
-- **Entities**: exit_requests table (V55) â€” id, user_id, organization_id, eason, status (PENDING/APPROVED/REJECTED), decision_comment, eviewed_by_id, equested_at, eviewed_at, effective_exit_date.
+- **Execution**: Member submits exit request with reason → Admin reviews → Approve or reject with comment → On approval, member's organization membership is terminated and active tasks are reassigned.
+- **Entities**: exit_requests table (V55) — id, user_id, organization_id, 
+eason, status (PENDING/APPROVED/REJECTED), decision_comment, 
+eviewed_by_id, 
+equested_at, 
+eviewed_at, effective_exit_date.
 - **Permissions**: EXIT_REQUEST_CREATE (all members), EXIT_REQUEST_VIEW (all members), EXIT_REQUEST_APPROVE (admin/mgr), EXIT_REQUEST_REJECT (admin/mgr).
 
 ## 3. Crew & Collaboration Workflows
@@ -190,7 +194,7 @@ sequenceDiagram
   1. Method security triggers `@PreAuthorize("hasPermission(#request, 'TASK_CREATE')")`.
   2. `CustomPermissionEvaluator` inspects `TaskRequestDTO` and routes to `TaskPermissionHandler`.
   3. `TaskPermissionHandler` determines mode (`PERSONAL`, `CREW`, `ORG`).
-  4. For `ORG` mode, if `orgId` is omitted from the request body, `TaskPermissionHandler` automatically resolves `orgId` via `teamId` â†’ `projectId` â†’ `OrganizationMembershipRepository.findByUserId(user.getId())`.
+  4. For `ORG` mode, if `orgId` is omitted from the request body, `TaskPermissionHandler` automatically resolves `orgId` via `teamId` → `projectId` → `OrganizationMembershipRepository.findByUserId(user.getId())`.
   5. Evaluates `PermissionService.isAuthorized(user, TASK_CREATE, orgId)`, executing the 7-stage `AuthorizationPipeline` (checking Org active status, SuperAdmin status, Role assignments, user overrides, permission implications, and scope).
 - **Diagram 3**: Enterprise Task Assignment & Hierarchy Validation
 ```mermaid
@@ -421,7 +425,7 @@ sequenceDiagram
   1. Manager sends `ProjectRequestDTO` specifying `organizationId` or `teamId`.
   2. Validates user is an authorized member of the organization.
   3. Sets `project.organization = org` and `project.team = team`.
-  4. Sealed corporate project createdâ€”access governed by `ProjectPermissionHandler`.
+  4. Sealed corporate project created—access governed by `ProjectPermissionHandler`.
 
 ### Workflow 5.3: Project Connection Bridge (Sharing Personal Project with Crew)
 - **APIs**: `POST /api/projects/{projectId}/share/crew` ([ProjectController.java](../taskflow/src/main/java/com/example/taskflow/project/api/ProjectController.java)) & `POST /api/crews/{crewId}/projects/{projectId}` ([CrewController.java](../taskflow/src/main/java/com/example/taskflow/crew/api/CrewController.java))

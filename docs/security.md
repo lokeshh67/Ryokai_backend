@@ -1,4 +1,4 @@
-﻿# Security Architecture & Authorization Matrix
+# Security Architecture & Authorization Matrix
 
 Back to **[Master Index](README.md)**
 

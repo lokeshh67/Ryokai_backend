@@ -10,7 +10,7 @@ import java.util.Set;
  *
  * <p>This is the platform equivalent of {@code role_permission_scopes}.
  * Since platform roles are fixed (not tenant-configurable), the mapping
- * is defined as code constants â€” no database table needed.
+ * is defined as code constants — no database table needed.
  */
 public final class PlatformRolePermissions {
 

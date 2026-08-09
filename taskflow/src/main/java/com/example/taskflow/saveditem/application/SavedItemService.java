@@ -36,7 +36,7 @@ public class SavedItemService {
     public SavedItemResponseDTO saveItem(User user, SavedItemRequestDTO req) {
         return savedItemRepository
                 .findByUserIdAndEntityTypeAndEntityId(user.getId(), req.getEntityType(), req.getEntityId())
-                .map(this::toDto) // already saved ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â idempotent
+                .map(this::toDto) // already saved — idempotent
                 .orElseGet(() -> {
                     SavedItem item = new SavedItem();
                     item.setUser(user);

@@ -10,9 +10,9 @@ import com.example.taskflow.security.WorkspaceType;
  *
  * <p>The workspace type is determined by the resource being accessed:
  * <ul>
- *   <li>{@code PERSONAL} â€” No RBAC; owner-only access</li>
- *   <li>{@code CREW} â€” Fixed roles; no permission DB</li>
- *   <li>{@code ORGANIZATION} â€” Full RBAC pipeline</li>
+ *   <li>{@code PERSONAL} — No RBAC; owner-only access</li>
+ *   <li>{@code CREW} — Fixed roles; no permission DB</li>
+ *   <li>{@code ORGANIZATION} — Full RBAC pipeline</li>
  * </ul>
  */
 public final class WorkspaceTypeResolver {

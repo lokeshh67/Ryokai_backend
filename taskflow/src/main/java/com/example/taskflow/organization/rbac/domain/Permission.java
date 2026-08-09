@@ -28,7 +28,7 @@ public class Permission {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    /** Legacy identifier â€” preserved for backward compatibility. */
+    /** Legacy identifier — preserved for backward compatibility. */
     @Column(unique = true, nullable = false, length = 60)
     private String name;
 

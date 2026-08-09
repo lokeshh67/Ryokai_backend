@@ -1,7 +1,7 @@
 package com.example.taskflow.security;
 
 /**
- * Permission modules â€” groups permissions by the resource they protect.
+ * Permission modules — groups permissions by the resource they protect.
  * Used for UI categorization and filtering.
  */
 public enum PermissionModule {

@@ -13,16 +13,16 @@ import org.springframework.stereotype.Service;
  *
  * <h3>Architecture Boundary</h3>
  * <pre>
- * Platform Layer          â”‚  Workspace Layer
- * â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¼â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+ * Platform Layer          │  Workspace Layer
+ * ────────────────────────┼────────────────────────
  * PlatformAuthService     │  AuthorizationEngine
  * PlatformRole            │  PermissionCode
- * PlatformPermission      â”‚  ScopeType
- * PlatformRolePermissions â”‚  PolicyEvaluator
- *                         â”‚
- * /api/v1/platform/**     â”‚  /api/v1/organizations/**
- *                         â”‚  /api/v1/tasks/**
- *                         â”‚  /api/v1/projects/**
+ * PlatformPermission      │  ScopeType
+ * PlatformRolePermissions │  PolicyEvaluator
+ *                         │
+ * /api/v1/platform/**     │  /api/v1/organizations/**
+ *                         │  /api/v1/tasks/**
+ *                         │  /api/v1/projects/**
  * </pre>
  *
  * <p>The two systems <b>never call each other</b>.

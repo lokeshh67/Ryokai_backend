@@ -7,7 +7,7 @@ import lombok.*;
  * Authorization scope levels.
  * Determines <b>where</b> a permission applies within the organization hierarchy.
  *
- * <p>Scope hierarchy: ORGANIZATION âŠ‡ TEAM âŠ‡ PROJECT âŠ‡ OWN
+ * <p>Scope hierarchy: ORGANIZATION ⊇ TEAM ⊇ PROJECT ⊇ OWN
  */
 @Entity
 @Table(name = "scopes")

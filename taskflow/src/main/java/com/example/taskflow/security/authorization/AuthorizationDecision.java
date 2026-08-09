@@ -30,7 +30,7 @@ public record AuthorizationDecision(
         return decision == Decision.ABSTAIN;
     }
 
-    // â”€â”€ Factory methods â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ── Factory methods ─────────────────────────────────────────────
 
     public static AuthorizationDecision allow(String stage, String reason) {
         return new AuthorizationDecision(Decision.GRANT, stage, reason);

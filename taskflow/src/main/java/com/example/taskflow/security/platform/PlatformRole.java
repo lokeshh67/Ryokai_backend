@@ -5,7 +5,7 @@ package com.example.taskflow.security.platform;
  *
  * <p>These are <b>NOT</b> organization roles. Platform identities exist outside
  * any workspace. They manage organizations, billing, feature flags, and
- * platform health â€” they never interact with workspace RBAC.
+ * platform health — they never interact with workspace RBAC.
  *
  * <p>A platform identity is a user with a {@code user_roles} entry pointing
  * to a role whose name matches one of these values.

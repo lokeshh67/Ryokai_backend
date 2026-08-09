@@ -19,7 +19,7 @@ package com.example.taskflow.security.platform;
  */
 public enum PlatformPermission {
 
-    // â”€â”€ Organization Lifecycle â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ── Organization Lifecycle ──────────────────────────────────────
     ORG_CREATE("Create a new organization tenant"),
     ORG_SUSPEND("Suspend an organization"),
     ORG_UNSUSPEND("Reactivate a suspended organization"),
@@ -27,27 +27,27 @@ public enum PlatformPermission {
     ORG_VIEW_ALL("View all organizations on the platform"),
     ORG_VIEW_DETAILS("View detailed organization internals for support"),
 
-    // â”€â”€ Platform User Management â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ── Platform User Management ────────────────────────────────────
     PLATFORM_USER_VIEW("View platform user directory"),
     PLATFORM_USER_CREATE("Create platform identity (admin/support)"),
     PLATFORM_USER_DISABLE("Disable a platform identity"),
     PLATFORM_USER_ROLE_UPDATE("Change a platform user's role"),
 
-    // â”€â”€ Platform Analytics â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ── Platform Analytics ──────────────────────────────────────────
     PLATFORM_ANALYTICS_VIEW("View platform-wide analytics"),
     PLATFORM_HEALTH_VIEW("View platform health and infrastructure status"),
 
-    // â”€â”€ Platform Settings â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ── Platform Settings ───────────────────────────────────────────
     PLATFORM_SETTINGS_VIEW("View platform configuration"),
     PLATFORM_SETTINGS_UPDATE("Modify platform configuration"),
     FEATURE_FLAG_VIEW("View feature flags"),
     FEATURE_FLAG_UPDATE("Toggle feature flags"),
 
-    // â”€â”€ Billing â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ── Billing ─────────────────────────────────────────────────────
     BILLING_VIEW("View billing and subscription data"),
     BILLING_UPDATE("Modify billing configuration"),
 
-    // â”€â”€ Support Tools â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ── Support Tools ───────────────────────────────────────────────
     IMPERSONATE_USER("Impersonate a user for debugging"),
     AUDIT_LOG_VIEW("View platform audit logs");
 

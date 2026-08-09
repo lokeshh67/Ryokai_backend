@@ -5,27 +5,27 @@ package com.example.taskflow.security;
  * resolving which workspace type the request targets.
  *
  * <ul>
- *   <li>{@link #PERSONAL} â€” No RBAC, owner has full control</li>
- *   <li>{@link #CREW} â€” Fixed roles (OWNER/MEMBER), no permission database</li>
- *   <li>{@link #ORGANIZATION} â€” Full enterprise RBAC with permissions, scopes, and policies</li>
+ *   <li>{@link #PERSONAL} — No RBAC, owner has full control</li>
+ *   <li>{@link #CREW} — Fixed roles (OWNER/MEMBER), no permission database</li>
+ *   <li>{@link #ORGANIZATION} — Full enterprise RBAC with permissions, scopes, and policies</li>
  * </ul>
  */
 public enum WorkspaceType {
 
     /**
-     * Personal workspace â€” single owner, no roles, no permissions.
+     * Personal workspace — single owner, no roles, no permissions.
      * Authorization check: {@code user.id == resource.owner.id}.
      */
     PERSONAL,
 
     /**
-     * Crew workspace â€” fixed OWNER/MEMBER roles.
+     * Crew workspace — fixed OWNER/MEMBER roles.
      * No configurable permissions, no scopes, no policies.
      */
     CREW,
 
     /**
-     * Organization workspace â€” full enterprise RBAC.
+     * Organization workspace — full enterprise RBAC.
      * Roles, permissions, scopes, resource assignments, policies, field restrictions.
      */
     ORGANIZATION

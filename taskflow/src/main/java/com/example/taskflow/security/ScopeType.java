@@ -5,7 +5,7 @@ package com.example.taskflow.security;
  * Scopes determine <b>where</b> a permission applies.
  *
  * <p>Scope hierarchy (higher includes lower):
- * {@code ORGANIZATION âŠ‡ TEAM âŠ‡ PROJECT âŠ‡ OWN}
+ * {@code ORGANIZATION ⊇ TEAM ⊇ PROJECT ⊇ OWN}
  *
  * <p>Personal and Crew workspaces do NOT use scopes.
  */
@@ -13,7 +13,7 @@ public enum ScopeType {
 
     /**
      * Applies only to resources owned by or assigned to the user.
-     * Lowest scope â€” most restrictive.
+     * Lowest scope — most restrictive.
      */
     OWN(0),
 
