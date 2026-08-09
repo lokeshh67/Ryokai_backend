@@ -36,6 +36,7 @@ public class NoteService {
     /**
      * Personal notes (no workspace scope).
      */
+    @Transactional(readOnly = true)
     public List<NoteResponseDTO> getNotes(User user) {
         return noteRepository.findByUserIdOrderByIsPinnedDescUpdatedAtDesc(user.getId())
                 .stream().map(this::toDto).toList();
@@ -44,6 +45,7 @@ public class NoteService {
     /**
      * Organization-scoped notes. Requires org membership.
      */
+    @Transactional(readOnly = true)
     public List<NoteResponseDTO> getOrganizationNotes(User user, Long orgId) {
         requireOrgMember(user, orgId);
         return noteRepository.findByOrganizationIdOrderByIsPinnedDescUpdatedAtDesc(orgId)
@@ -53,6 +55,7 @@ public class NoteService {
     /**
      * Crew-scoped notes. Requires crew membership.
      */
+    @Transactional(readOnly = true)
     public List<NoteResponseDTO> getCrewNotes(User user, Long crewId) {
         requireCrewMember(user, crewId);
         return noteRepository.findByCrewIdOrderByIsPinnedDescUpdatedAtDesc(crewId)
@@ -63,6 +66,7 @@ public class NoteService {
      * Resolve the requested workspace scope and return its notes.
      * No scope params = personal workspace.
      */
+    @Transactional(readOnly = true)
     public List<NoteResponseDTO> getNotesInScope(User user, Long orgId, Long crewId) {
         assertSingleScope(orgId, crewId);
         if (orgId != null) return getOrganizationNotes(user, orgId);

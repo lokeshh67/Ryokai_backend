@@ -4,12 +4,13 @@ import java.time.LocalDate;
 
 import com.example.taskflow.task.domain.model.TaskPriority;
 
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 public class TaskUpdateRequestDTO {
 
-    @NotBlank(message = "Title is required")
+    // Title is optional on UPDATE: null means "keep unchanged" (service handles nulls).
+    // Making it optional fixes partial updates (description-only, dueDate-only drags)
+    // which previously failed with 400 because the frontend correctly sends only the changed fields.
     @Size(min = 1, max = 200, message = "Title must be between 1 and 200 characters")
     private String title;
     
