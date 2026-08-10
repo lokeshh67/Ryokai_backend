@@ -119,7 +119,13 @@ public class TaskEvidenceService {
             assertCanEdit(user, task);
         }
 
-        evidenceRepository.delete(evidence);
+        // Soft-delete for audit continuity: evidence rows are append-only and must
+        // survive (W14-C2). The row is hidden from all business queries (they
+        // filter deleted = false) but never physically removed.
+        evidence.setDeleted(true);
+        evidence.setDeletedAt(java.time.LocalDateTime.now());
+        evidence.setDeletedBy(user);
+        evidenceRepository.save(evidence);
         taskAuditService.recordStatus(
                 task,
                 task.getCurrentStatus().name(),

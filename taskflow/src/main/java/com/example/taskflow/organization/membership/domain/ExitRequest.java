@@ -30,7 +30,7 @@ public class ExitRequest {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
-    private ExitRequestStatus status = ExitRequestStatus.PENDING;
+    private RequestStatus status = RequestStatus.PENDING;
 
     @Column(name = "decision_comment", columnDefinition = "TEXT")
     private String decisionComment;
@@ -59,14 +59,5 @@ public class ExitRequest {
 
     public LocalDateTime getCreatedAt() {
         return requestedAt;
-    }
-
-    public enum ExitRequestStatus {
-        PENDING,
-        APPROVED,
-        OFFBOARDING,
-        COMPLETED,
-        REJECTED,
-        CANCELLED
     }
 }

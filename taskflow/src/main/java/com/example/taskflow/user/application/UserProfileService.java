@@ -4,9 +4,13 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import com.example.taskflow.user.domain.User;
 import com.example.taskflow.identity.dto.ChangePasswordRequestDTO;
@@ -17,10 +21,13 @@ import com.example.taskflow.identity.infrastructure.persistence.RefreshTokenRepo
 import com.example.taskflow.user.infrastructure.persistence.UserRepository;
 import com.example.taskflow.security.jwt.JwtUtil;
 import com.example.taskflow.identity.application.RefreshTokenService;
+import com.example.taskflow.identity.application.TokenDenylistService;
 import com.example.taskflow.integration.email.EmailService;
 
 @Service
 public class UserProfileService {
+
+    private static final Logger log = LoggerFactory.getLogger(UserProfileService.class);
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -28,16 +35,19 @@ public class UserProfileService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final EmailService emailService;
     private final JwtUtil jwtUtil;
+    private final TokenDenylistService tokenDenylistService;
 
     public UserProfileService(UserRepository userRepository, PasswordEncoder passwordEncoder,
                               RefreshTokenService refreshTokenService, RefreshTokenRepository refreshTokenRepository,
-                              EmailService emailService, JwtUtil jwtUtil) {
+                              EmailService emailService, JwtUtil jwtUtil,
+                              TokenDenylistService tokenDenylistService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.refreshTokenService = refreshTokenService;
         this.refreshTokenRepository = refreshTokenRepository;
         this.emailService = emailService;
         this.jwtUtil = jwtUtil;
+        this.tokenDenylistService = tokenDenylistService;
     }
 
     @Transactional
@@ -49,7 +59,14 @@ public class UserProfileService {
             user.setEmail(dto.email());
             user.setEmailVerified(false);
             String token = jwtUtil.generateEmailVerificationToken(user.getEmail(), user.getId());
-            emailService.sendEmailVerification(user.getEmail(), user.getFullName(), token);
+            // W15-H1: send the verification email only after commit so a rollback
+            // cannot leave an email pointing at a change that never persisted.
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    emailService.sendEmailVerification(user.getEmail(), user.getFullName(), token);
+                }
+            });
         }
 
         if (dto.fullName() != null) user.setFullName(dto.fullName());
@@ -100,8 +117,46 @@ public class UserProfileService {
         // Invalidate ALL refresh tokens  -  force re-login on every device
         refreshTokenService.deleteByUserId(user.getId());
 
-        // Send notification email (async)
-        emailService.sendPasswordChangedNotification(user.getEmail(), user.getUsername(), user.getLastLoginIp());
+        // W06-C3 fix: also denylist the access token that authenticated THIS request,
+        // for parity with logoutAll(). The tokenVersion bump above invalidates all
+        // other outstanding access tokens on their next request (the filter re-reads
+        // tokenVersion from the DB per request); the denylist additionally kills the
+        // current token immediately, including any request already in flight.
+        denylistCurrentAccessToken();
+
+        // Send notification email after commit (W15-H1: SMTP failure must not roll back the password change)
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                emailService.sendPasswordChangedNotification(user.getEmail(), user.getUsername(), user.getLastLoginIp());
+            }
+        });
+    }
+
+    /**
+     * W06-C3 fix: revoke the access token that authenticated the current request
+     * by adding its {@code tokenId} to the in-memory denylist (TTL = remaining
+     * access-token lifetime). The token is read from the current request's
+     * Authorization header via {@link org.springframework.web.context.request.RequestContextHolder},
+     * which Spring MVC populates for every request thread (same pattern as
+     * {@code CustomPermissionEvaluator}). Best-effort: if no request/Bearer token
+     * is available, the tokenVersion bump remains the safety net.
+     */
+    private void denylistCurrentAccessToken() {
+        try {
+            org.springframework.web.context.request.RequestAttributes attrs =
+                    org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+            if (attrs instanceof org.springframework.web.context.request.ServletRequestAttributes) {
+                String authHeader = ((org.springframework.web.context.request.ServletRequestAttributes) attrs)
+                        .getRequest().getHeader("Authorization");
+                if (authHeader != null && authHeader.startsWith("Bearer ")) {
+                    String tokenId = jwtUtil.extractTokenId(authHeader.substring(7));
+                    tokenDenylistService.denyToken(tokenId);
+                }
+            }
+        } catch (Exception e) {
+            log.debug("Could not denylist current access token on password change: {}", e.getMessage());
+        }
     }
 
     @Transactional

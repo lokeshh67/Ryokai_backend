@@ -47,11 +47,20 @@ public class RBACAuthorizerImpl implements RBACAuthorizer {
             return AuthorizationDecision.deny("RBAC", "User must be authenticated for RBAC check");
         }
 
-        if (request.getUser().isSuperAdmin()) {
-            return AuthorizationDecision.allow("RBAC", "SuperAdmin bypass");
+        Long orgId = extractOrganizationId(request);
+
+        if (request.getUser().isSuperAdmin() && orgId == null) {
+            // AC-7: a platform super admin must NOT access org-scoped (tenant) data
+            // without an actual org membership. The bypass therefore applies only to
+            // non-org scopes (platform/personal/crew), signalled by the absence of
+            // organizationId in the request context. Org-scoped requests fall through
+            // to the standard membership + role/scope evaluation below, so a super
+            // admin needs a real org membership (and role grant) to act inside a tenant.
+            // Platform-scoped endpoints (/api/v1/platform/**) are gated separately by
+            // SecurityConfig hasRole("SUPER_ADMIN") + PlatformAuthorizationService.
+            return AuthorizationDecision.allow("RBAC", "SuperAdmin bypass (non-org scope)");
         }
 
-        Long orgId = extractOrganizationId(request);
         if (orgId == null) {
             return AuthorizationDecision.abstain("Not an organization workspace request");
         }

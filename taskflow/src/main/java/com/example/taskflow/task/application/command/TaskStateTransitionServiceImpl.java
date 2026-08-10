@@ -3,20 +3,26 @@ package com.example.taskflow.task.application.command;
 import com.example.taskflow.crew.domain.CrewMember;
 import com.example.taskflow.task.domain.model.Task;
 import com.example.taskflow.task.domain.model.TaskDependency;
+import com.example.taskflow.task.domain.model.TaskMode;
 import com.example.taskflow.task.domain.model.TaskStatus;
 import com.example.taskflow.user.domain.User;
 import com.example.taskflow.task.api.response.TaskResponseDTO;
 import com.example.taskflow.shared.exception.UnauthorizedActionException;
+import com.example.taskflow.shared.events.DomainEventPublisher;
 import com.example.taskflow.task.mapper.TaskResponseMapper;
 import com.example.taskflow.notification.event.NotificationEvent;
 import com.example.taskflow.task.infrastructure.persistence.TaskDependencyRepository;
+import com.example.taskflow.task.infrastructure.persistence.TaskEvidenceRepository;
 import com.example.taskflow.task.infrastructure.persistence.TaskRepository;
+import com.example.taskflow.task.event.TaskStatusChangedEvent;
 import com.example.taskflow.task.domain.strategy.Approvable;
 import com.example.taskflow.task.domain.strategy.TaskLifecycleStrategy;
 import com.example.taskflow.task.application.strategy.TaskStrategyFactory;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.List;
 import java.util.Map;
@@ -30,21 +36,24 @@ public class TaskStateTransitionServiceImpl implements TaskStateTransitionServic
 
     private final TaskRepository taskRepository;
     private final TaskDependencyRepository taskDependencyRepository;
+    private final TaskEvidenceRepository taskEvidenceRepository;
     private final TaskAuditService taskAuditService;
     private final NotificationService notificationService;
     private final RealtimeBroadcaster realtimeBroadcaster;
     private final TaskStrategyFactory taskStrategyFactory;
+    private final DomainEventPublisher domainEventPublisher;
     private final TaskResponseMapper taskResponseMapper;
 
     @Override
     @Transactional
     public TaskResponseDTO completePersonalTask(Long taskId, User user) {
         Task task = getTask(taskId);
-        if (!task.isPersonal() || task.getCreator() == null || !task.getCreator().getId().equals(user.getId())) {
+        validateNotTerminal(task);
+        if (!task.isPersonal()) {
             throw new UnauthorizedActionException("You can only complete your own personal tasks.");
         }
-        if (task.getCurrentStatus() == TaskStatus.COMPLETED) {
-            return taskResponseMapper.mapToTaskResponseDTO(task);
+        if (!taskStrategyFactory.get(task).canComplete(user, task)) {
+            throw new UnauthorizedActionException("You can only complete your own personal tasks.");
         }
 
         validateDependenciesResolved(taskId);
@@ -54,9 +63,15 @@ public class TaskStateTransitionServiceImpl implements TaskStateTransitionServic
         Task updated = taskRepository.save(task);
 
         taskAuditService.recordStatus(updated, fromStatus.name(), "COMPLETED", "COMPLETED", user, "Personal task completed");
+        domainEventPublisher.publish(new TaskStatusChangedEvent(updated.getId(), user.getId(), fromStatus, TaskStatus.COMPLETED, "Personal task completed"));
         
         TaskResponseDTO dto = taskResponseMapper.mapToTaskResponseDTO(updated);
-        realtimeBroadcaster.broadcastTaskUpdate(dto, updated.getId());
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                realtimeBroadcaster.broadcastTaskUpdate(dto, updated.getId());
+            }
+        });
         return dto;
     }
 
@@ -64,6 +79,7 @@ public class TaskStateTransitionServiceImpl implements TaskStateTransitionServic
     @Transactional
     public TaskResponseDTO submitTask(Long taskId, User user) {
         Task task = getTask(taskId);
+        validateNotTerminal(task);
         Approvable approvable = requireApprovable(task);
 
         if (!approvable.canSubmit(user, task)) {
@@ -73,6 +89,16 @@ public class TaskStateTransitionServiceImpl implements TaskStateTransitionServic
             throw new IllegalStateException("Only TODO, IN_PROGRESS or ASSIGNED tasks can be submitted.");
         }
 
+        // Org tasks must carry at least one non-deleted evidence item before they can be submitted for review.
+        if (task.getMode() == TaskMode.ORG) {
+            long evidenceCount = taskEvidenceRepository.findByTask_Id(taskId).stream()
+                    .filter(evidence -> !evidence.isDeleted())
+                    .count();
+            if (evidenceCount == 0) {
+                throw new IllegalStateException("Org tasks must have at least one evidence item before submission.");
+            }
+        }
+
         validateDependenciesResolved(taskId);
 
         TaskStatus fromStatus = task.getCurrentStatus();
@@ -80,12 +106,18 @@ public class TaskStateTransitionServiceImpl implements TaskStateTransitionServic
         task.setRejectionReason(null);
         Task updated = taskRepository.save(task);
         taskAuditService.recordStatus(updated, fromStatus.name(), "SUBMITTED", "SUBMITTED", user, null);
+        domainEventPublisher.publish(new TaskStatusChangedEvent(updated.getId(), user.getId(), fromStatus, TaskStatus.SUBMITTED, null));
         
         notificationService.createAndSend(task.getCreator(), user, NotificationEvent.TASK_SUBMITTED,
             "Task Submitted", "Task " + task.getTitle() + " has been submitted for review.", updated, "task-submitted:" + task.getId(), user);
             
         TaskResponseDTO dto = taskResponseMapper.mapToTaskResponseDTO(updated);
-        realtimeBroadcaster.broadcastTaskUpdate(dto, updated.getId());
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                realtimeBroadcaster.broadcastTaskUpdate(dto, updated.getId());
+            }
+        });
         return dto;
     }
 
@@ -93,6 +125,7 @@ public class TaskStateTransitionServiceImpl implements TaskStateTransitionServic
     @Transactional
     public TaskResponseDTO approveTask(Long taskId, User reviewer) {
         Task task = getTask(taskId);
+        validateNotTerminal(task);
         Approvable approvable = requireApprovable(task);
         
         if (!approvable.canApprove(reviewer, task)) {
@@ -109,6 +142,7 @@ public class TaskStateTransitionServiceImpl implements TaskStateTransitionServic
         Task updated = taskRepository.save(task);
         
         taskAuditService.recordStatus(updated, fromStatus.name(), "APPROVED", "APPROVED", reviewer, null);
+        domainEventPublisher.publish(new TaskStatusChangedEvent(updated.getId(), reviewer.getId(), fromStatus, TaskStatus.APPROVED, null));
         notificationService.createAndSend(task.getAssignee(), reviewer, NotificationEvent.TASK_APPROVED,
             "Task Approved", "Your task " + task.getTitle() + " was approved.", updated, "task-approved:" + task.getId(), reviewer);
             
@@ -122,7 +156,12 @@ public class TaskStateTransitionServiceImpl implements TaskStateTransitionServic
         }
 
         TaskResponseDTO dto = taskResponseMapper.mapToTaskResponseDTO(updated);
-        realtimeBroadcaster.broadcastTaskUpdate(dto, updated.getId());
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                realtimeBroadcaster.broadcastTaskUpdate(dto, updated.getId());
+            }
+        });
         return dto;
     }
 
@@ -130,6 +169,7 @@ public class TaskStateTransitionServiceImpl implements TaskStateTransitionServic
     @Transactional
     public TaskResponseDTO rejectTask(Long taskId, User reviewer, String reason) {
         Task task = getTask(taskId);
+        validateNotTerminal(task);
         Approvable approvable = requireApprovable(task);
         
         if (!approvable.canReject(reviewer, task)) {
@@ -147,6 +187,7 @@ public class TaskStateTransitionServiceImpl implements TaskStateTransitionServic
         
         Task updated = taskRepository.save(task);
         taskAuditService.recordStatus(updated, fromStatus.name(), "REJECTED", "REJECTED", reviewer, reason);
+        domainEventPublisher.publish(new TaskStatusChangedEvent(updated.getId(), reviewer.getId(), fromStatus, TaskStatus.REJECTED, reason));
         
         if (assignee != null) {
             notificationService.createAndSend(assignee, reviewer, NotificationEvent.TASK_REJECTED,
@@ -154,7 +195,12 @@ public class TaskStateTransitionServiceImpl implements TaskStateTransitionServic
         }
             
         TaskResponseDTO dto = taskResponseMapper.mapToTaskResponseDTO(updated);
-        realtimeBroadcaster.broadcastTaskUpdate(dto, updated.getId());
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                realtimeBroadcaster.broadcastTaskUpdate(dto, updated.getId());
+            }
+        });
         return dto;
     }
 
@@ -162,7 +208,7 @@ public class TaskStateTransitionServiceImpl implements TaskStateTransitionServic
     @Transactional
     public TaskResponseDTO recallTask(Long taskId, User user) {
         Task task = getTask(taskId);
-        if (task.getAssignee() == null || !task.getAssignee().getId().equals(user.getId())) {
+        if (!taskStrategyFactory.get(task).canRecall(user, task)) {
             throw new UnauthorizedActionException("Only the assignee can recall a submitted task.");
         }
         if (task.getCurrentStatus() != TaskStatus.SUBMITTED) {
@@ -175,6 +221,7 @@ public class TaskStateTransitionServiceImpl implements TaskStateTransitionServic
         
         taskAuditService.recordStatus(updated, fromStatus.name(), "IN_PROGRESS", "RECALLED", user,
                 "Assignee recalled submission", Map.of("recalledBy", user.getUsername()));
+        domainEventPublisher.publish(new TaskStatusChangedEvent(updated.getId(), user.getId(), fromStatus, TaskStatus.IN_PROGRESS, "Assignee recalled submission"));
 
         if (task.getCreator() != null && !task.getCreator().getId().equals(user.getId())) {
             notificationService.createAndSend(task.getCreator(), user, NotificationEvent.TASK_SUBMITTED,
@@ -182,7 +229,12 @@ public class TaskStateTransitionServiceImpl implements TaskStateTransitionServic
         }
 
         TaskResponseDTO dto = taskResponseMapper.mapToTaskResponseDTO(updated);
-        realtimeBroadcaster.broadcastTaskUpdate(dto, updated.getId());
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                realtimeBroadcaster.broadcastTaskUpdate(dto, updated.getId());
+            }
+        });
         return dto;
     }
 
@@ -191,11 +243,12 @@ public class TaskStateTransitionServiceImpl implements TaskStateTransitionServic
     @Transactional
     public TaskResponseDTO completeCrewTask(Long taskId, User user) {
         Task task = getTask(taskId);
+        validateNotTerminal(task);
         if (task.getCrew() == null) {
             throw new IllegalArgumentException("This endpoint is only for crew tasks.");
         }
-        if (task.getCurrentStatus() == TaskStatus.COMPLETED) {
-            return taskResponseMapper.mapToTaskResponseDTO(task);
+        if (!taskStrategyFactory.get(task).canComplete(user, task)) {
+            throw new UnauthorizedActionException("Only crew members can complete crew tasks.");
         }
         if (task.getCurrentStatus() != TaskStatus.IN_PROGRESS && task.getCurrentStatus() != TaskStatus.TODO) {
             throw new IllegalStateException("Only TODO or ASSIGNED crew tasks can be completed.");
@@ -211,6 +264,7 @@ public class TaskStateTransitionServiceImpl implements TaskStateTransitionServic
         task.setCurrentStatus(TaskStatus.COMPLETED);
         Task updated = taskRepository.save(task);
         taskAuditService.recordStatus(updated, fromStatus.name(), "COMPLETED", "COMPLETED", user, "Crew task marked complete");
+        domainEventPublisher.publish(new TaskStatusChangedEvent(updated.getId(), user.getId(), fromStatus, TaskStatus.COMPLETED, "Crew task marked complete"));
 
         if (task.getCrew().getMembers() != null) {
             for (CrewMember cm : task.getCrew().getMembers()) {
@@ -222,7 +276,12 @@ public class TaskStateTransitionServiceImpl implements TaskStateTransitionServic
         }
 
         TaskResponseDTO dto = taskResponseMapper.mapToTaskResponseDTO(updated);
-        realtimeBroadcaster.broadcastTaskUpdate(dto, updated.getId());
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                realtimeBroadcaster.broadcastTaskUpdate(dto, updated.getId());
+            }
+        });
         return dto;
     }
 
@@ -230,6 +289,7 @@ public class TaskStateTransitionServiceImpl implements TaskStateTransitionServic
     @Transactional
     public TaskResponseDTO claimTask(Long taskId, User user) {
         Task task = getTask(taskId);
+        validateNotTerminal(task);
         if (task.getCrew() == null) {
             throw new IllegalArgumentException("Only crew tasks can be claimed.");
         }
@@ -255,6 +315,7 @@ public class TaskStateTransitionServiceImpl implements TaskStateTransitionServic
         }
 
         taskAuditService.recordStatus(updated, fromStatus.name(), "IN_PROGRESS", "CLAIMED", user, "Task claimed", Map.of("claimedBy", user.getUsername()));
+        domainEventPublisher.publish(new TaskStatusChangedEvent(updated.getId(), user.getId(), fromStatus, TaskStatus.IN_PROGRESS, "Task claimed"));
 
         if (task.getCreator() != null && !task.getCreator().getId().equals(user.getId())) {
             notificationService.createAndSend(task.getCreator(), user, NotificationEvent.TASK_ASSIGNED,
@@ -262,7 +323,12 @@ public class TaskStateTransitionServiceImpl implements TaskStateTransitionServic
         }
 
         TaskResponseDTO dto = taskResponseMapper.mapToTaskResponseDTO(updated);
-        realtimeBroadcaster.broadcastTaskUpdate(dto, updated.getId());
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                realtimeBroadcaster.broadcastTaskUpdate(dto, updated.getId());
+            }
+        });
         return dto;
     }
 
@@ -277,6 +343,12 @@ public class TaskStateTransitionServiceImpl implements TaskStateTransitionServic
             throw new UnauthorizedActionException("Task mode " + s.getSupportedMode() + " does not support approvals");
         }
         return (Approvable) s;
+    }
+
+    private void validateNotTerminal(Task task) {
+        if (task.getCurrentStatus() != null && task.getCurrentStatus().isTerminal()) {
+            throw new IllegalStateException("Task is already in terminal state " + task.getCurrentStatus() + " and cannot be modified.");
+        }
     }
 
     private void validateDependenciesResolved(Long taskId) {

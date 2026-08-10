@@ -14,6 +14,8 @@ import com.example.taskflow.task.infrastructure.persistence.TaskRepository;
 import com.example.taskflow.security.authorization.engine.AuthorizationEngine;
 import com.example.taskflow.security.PermissionCode;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,6 +25,8 @@ import java.util.List;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class WorkloadService {
+
+    private static final Logger log = LoggerFactory.getLogger(WorkloadService.class);
 
     private final OrganizationRepository organizationRepository;
     private final OrganizationMembershipRepository membershipRepository;
@@ -61,7 +65,9 @@ public class WorkloadService {
                     } else if (row[1] instanceof String str) {
                         try {
                             status = TaskStatus.valueOf(str);
-                        } catch (Exception ignored) {}
+                        } catch (Exception e) {
+                            log.warn("Unrecognized task status '{}' in workload matrix for org {} (assignee {}); skipping status bucket", str, orgId, u.getId(), e);
+                        }
                     } else if (row[1] instanceof Number num) {
                         status = TaskStatus.values()[num.intValue()];
                     }

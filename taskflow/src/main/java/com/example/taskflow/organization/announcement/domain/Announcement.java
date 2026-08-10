@@ -19,6 +19,9 @@ public class Announcement {
     @Column(nullable = false, columnDefinition = "TEXT")
     private String content;
 
+    @Column(name = "pinned", nullable = false, columnDefinition = "boolean default false")
+    private boolean pinned = false;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "author_id", nullable = false)
     private User author;
@@ -63,6 +66,14 @@ public class Announcement {
 
     public void setContent(String content) {
         this.content = content;
+    }
+
+    public boolean isPinned() {
+        return pinned;
+    }
+
+    public void setPinned(boolean pinned) {
+        this.pinned = pinned;
     }
 
     public User getAuthor() {

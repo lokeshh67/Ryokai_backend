@@ -86,6 +86,17 @@ public class CrewTaskStrategy implements TaskLifecycleStrategy, TaskScopeBehavio
     public boolean canClaim(User u, Task t) {
         return canEdit(u, t) && (t.getAssignee() == null || t.getAssignee().getId().equals(u.getId()));
     }
+
+    @Override
+    public boolean canComplete(User u, Task t) {
+        if (u == null || t.getCrew() == null) return false;
+        return isCrewMember(u, t.getCrew().getId());
+    }
+
+    @Override
+    public boolean canRecall(User u, Task t) {
+        return u != null && t.getAssignee() != null && t.getAssignee().getId().equals(u.getId());
+    }
     
     @Override
     public TaskStatus initialStatus() {

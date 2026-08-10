@@ -9,6 +9,8 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -24,6 +26,8 @@ import io.jsonwebtoken.JwtException;
 
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
+
+    private static final Logger log = LoggerFactory.getLogger(JwtAuthenticationFilter.class);
 
     private final JwtUtil jwtUtil;
     private final CustomUserDetailsService customUserDetailsService;
@@ -60,7 +64,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                             String tokenId = jwtUtil.extractTokenId(token);
                             if (tokenDenylistService.isDenied(tokenId)) {
                                 SecurityContextHolder.clearContext();
-                                sendUnauthorizedResponse(response, "Token has been revoked");
+                                sendUnauthorizedResponse(request, response, "Token has been revoked");
                                 return;
                             }
 
@@ -70,7 +74,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                                 Integer jwtVersion = jwtUtil.extractTokenVersion(token);
                                 if (jwtVersion == null || !jwtVersion.equals(customUser.getTokenVersion())) {
                                     SecurityContextHolder.clearContext();
-                                    sendUnauthorizedResponse(response,
+                                    sendUnauthorizedResponse(request, response,
                                             "Token invalidated: missing or mismatched version");
                                     return;
                                 }
@@ -86,17 +90,17 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                         }
                     } else {
                         SecurityContextHolder.clearContext();
-                        sendUnauthorizedResponse(response, "Invalid token");
+                        sendUnauthorizedResponse(request, response, "Invalid token");
                         return;
                     }
                 } catch (JwtException e) {
                     SecurityContextHolder.clearContext();
-                    sendUnauthorizedResponse(response, "Invalid or expired token");
+                    sendUnauthorizedResponse(request, response, "Invalid or expired token");
                     return;
                 }
             } else if (tokenHeader != null && tokenHeader.startsWith("Bearer")) {
                 SecurityContextHolder.clearContext();
-                sendUnauthorizedResponse(response, "Malformed Authorization header format");
+                sendUnauthorizedResponse(request, response, "Malformed Authorization header format");
                 return;
             }
 
@@ -106,16 +110,29 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
     }
 
-    private void sendUnauthorizedResponse(HttpServletResponse response, String message) throws IOException {
+    /**
+     * Writes a 401 response whose JSON body matches GlobalExceptionHandler's error
+     * format (timestamp/status/error/message/code/path, correlationId only when
+     * present). Kept as a direct write instead of throwing an AuthenticationException
+     * because SecurityConfig does not configure an AuthenticationEntryPoint - a thrown
+     * exception would be rendered by the default Http403ForbiddenEntryPoint as a bare
+     * 403 with no JSON body. An audit log line is emitted here to compensate for the
+     * missing ExceptionTranslationFilter path.
+     */
+    private void sendUnauthorizedResponse(HttpServletRequest request, HttpServletResponse response,
+            String message) throws IOException {
+        log.warn("Rejecting unauthenticated request: {} {} - {}", request.getMethod(), request.getRequestURI(),
+                message);
         response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
         response.setContentType("application/json");
         String correlationId = MDC.get("correlationId");
 
         String jsonResponse = String.format(
-                "{\"timestamp\":\"%s\",\"status\":401,\"error\":\"Unauthorized\",\"code\":\"INVALID_TOKEN\",\"message\":\"%s\",\"correlationId\":\"%s\"}",
+                "{\"timestamp\":\"%s\",\"status\":401,\"error\":\"Unauthorized\",\"code\":\"INVALID_TOKEN\",\"message\":\"%s\",\"path\":\"%s\"%s}",
                 LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME),
                 message,
-                correlationId != null ? correlationId : "");
+                request.getRequestURI(),
+                correlationId != null ? ",\"correlationId\":\"" + correlationId + "\"" : "");
         response.getWriter().write(jsonResponse);
     }
 }

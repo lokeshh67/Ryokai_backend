@@ -7,6 +7,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import com.example.taskflow.user.domain.User;
 import com.example.taskflow.identity.dto.JwtResponseDTO;
@@ -60,10 +62,16 @@ public class AuthServiceImpl implements AuthService {
 
         User savedUser = userRepository.save(newUser);
 
-        // Generate and send email verification
+        // Generate verification token now, send email only after the transaction commits
+        // (W15-H1: a rollback after sending would orphan a verification email for a user that was never created).
         try {
             String verificationToken = jwtUtil.generateEmailVerificationToken(savedUser.getEmail(), savedUser.getId());
-            emailService.sendEmailVerification(savedUser.getEmail(), savedUser.getUsername(), verificationToken);
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    emailService.sendEmailVerification(savedUser.getEmail(), savedUser.getUsername(), verificationToken);
+                }
+            });
         } catch (Exception e) {
             log.error("Failed to send verification email during registration for {}", savedUser.getEmail(), e);
         }
@@ -123,7 +131,12 @@ public class AuthServiceImpl implements AuthService {
 
         try {
             String verificationToken = jwtUtil.generateEmailVerificationToken(user.getEmail(), user.getId());
-            emailService.sendEmailVerification(user.getEmail(), user.getUsername(), verificationToken);
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    emailService.sendEmailVerification(user.getEmail(), user.getUsername(), verificationToken);
+                }
+            });
         } catch (Exception e) {
             log.error("Failed to resend verification email for {}", email, e);
         }

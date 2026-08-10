@@ -1,5 +1,7 @@
 package com.example.taskflow.organization.membership.infrastructure.persistence;
 
+import com.example.taskflow.organization.membership.domain.RequestStatus;
+
 import com.example.taskflow.organization.membership.domain.LeaveRequest;
 import com.example.taskflow.organization.core.domain.Organization;
 import com.example.taskflow.user.domain.User;
@@ -12,18 +14,18 @@ import java.util.Optional;
 
 public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, Long> {
     List<LeaveRequest> findByOrganizationId(Long orgId);
-    List<LeaveRequest> findByOrganizationIdAndStatus(Long orgId, LeaveRequest.LeaveRequestStatus status);
-    List<LeaveRequest> findByOrganizationIdAndStatusIn(Long orgId, List<LeaveRequest.LeaveRequestStatus> statuses);
-    Optional<LeaveRequest> findByUserAndOrganizationAndStatus(User user, Organization org, LeaveRequest.LeaveRequestStatus status);
-    List<LeaveRequest> findByUserAndOrganizationAndStatusIn(User user, Organization org, List<LeaveRequest.LeaveRequestStatus> statuses);
-    List<LeaveRequest> findByUserIdAndOrganizationIdAndStatus(Long userId, Long orgId, LeaveRequest.LeaveRequestStatus status);
-    boolean existsByUserAndOrganizationAndStatus(User user, Organization org, LeaveRequest.LeaveRequestStatus status);
+    List<LeaveRequest> findByOrganizationIdAndStatus(Long orgId, RequestStatus status);
+    List<LeaveRequest> findByOrganizationIdAndStatusIn(Long orgId, List<RequestStatus> statuses);
+    Optional<LeaveRequest> findByUserAndOrganizationAndStatus(User user, Organization org, RequestStatus status);
+    List<LeaveRequest> findByUserAndOrganizationAndStatusIn(User user, Organization org, List<RequestStatus> statuses);
+    List<LeaveRequest> findByUserIdAndOrganizationIdAndStatus(Long userId, Long orgId, RequestStatus status);
+    boolean existsByUserAndOrganizationAndStatus(User user, Organization org, RequestStatus status);
 
     @Query("SELECT r FROM LeaveRequest r WHERE r.user.id = :userId AND r.organization.id = :orgId AND r.status = :status AND r.startDate <= :end AND r.endDate >= :start")
     List<LeaveRequest> findOverlappingLeaves(
             @Param("userId") Long userId,
             @Param("orgId") Long orgId,
-            @Param("status") LeaveRequest.LeaveRequestStatus status,
+            @Param("status") RequestStatus status,
             @Param("start") LocalDate start,
             @Param("end") LocalDate end
     );

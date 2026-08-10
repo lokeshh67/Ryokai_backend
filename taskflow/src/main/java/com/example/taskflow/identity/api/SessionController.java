@@ -256,11 +256,16 @@ public class SessionController {
                 .body(new MessageResponseDTO("Invalid or expired refresh token."));
         }
         
+        // W06-C2 fix: revoke the refresh token BEFORE the WebSocket force-disconnect
+        // so the replay window is bounded by this DB transaction, not by the
+        // (potentially slow) realtime disconnect. deleteByToken marks the token
+        // used and deletes it atomically in one transaction.
+        refreshTokenService.deleteByToken(request.getRefreshToken());
+        
         realtimeBroadcaster.forceDisconnect(username);
         User user = userService.findByUsername(username).orElse(null);
         Long userId = user != null ? user.getId() : null;
         
-        refreshTokenService.deleteByToken(request.getRefreshToken());
         securityAuditService.record("LOGOUT", userId, username, ip, deviceInfo, null, true);
         return ResponseEntity.ok(new MessageResponseDTO("Log out successful!"));
     }

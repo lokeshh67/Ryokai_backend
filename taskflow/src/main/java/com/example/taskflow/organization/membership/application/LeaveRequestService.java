@@ -1,5 +1,7 @@
 package com.example.taskflow.organization.membership.application;
 
+import com.example.taskflow.organization.membership.domain.RequestStatus;
+
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -26,6 +28,9 @@ import com.example.taskflow.security.ScopeType;
 import com.example.taskflow.security.authorization.AuthorizationRequest;
 import com.example.taskflow.security.authorization.engine.AuthorizationEngine;
 import com.example.taskflow.shared.exception.UnauthorizedActionException;
+import com.example.taskflow.task.domain.model.Task;
+import com.example.taskflow.task.domain.model.TaskStatus;
+import com.example.taskflow.task.infrastructure.persistence.TaskRepository;
 import com.example.taskflow.user.domain.User;
 
 @Service
@@ -36,17 +41,20 @@ public class LeaveRequestService {
     private final LeaveRequestRepository leaveRequestRepository;
     private final NotificationService notificationService;
     private final AuthorizationEngine authorizationEngine;
+    private final TaskRepository taskRepository;
 
     public LeaveRequestService(OrganizationRepository organizationRepository,
                                OrganizationMembershipRepository membershipRepository,
                                LeaveRequestRepository leaveRequestRepository,
                                NotificationService notificationService,
-                               AuthorizationEngine authorizationEngine) {
+                               AuthorizationEngine authorizationEngine,
+                               TaskRepository taskRepository) {
         this.organizationRepository = organizationRepository;
         this.membershipRepository = membershipRepository;
         this.leaveRequestRepository = leaveRequestRepository;
         this.notificationService = notificationService;
         this.authorizationEngine = authorizationEngine;
+        this.taskRepository = taskRepository;
     }
 
     private int countWorkingDays(LocalDate start, LocalDate end) {
@@ -75,7 +83,7 @@ public class LeaveRequestService {
             throw new IllegalArgumentException("You are not a member of this organization");
         }
 
-        if (leaveRequestRepository.existsByUserAndOrganizationAndStatus(user, org, LeaveRequest.LeaveRequestStatus.PENDING)) {
+        if (leaveRequestRepository.existsByUserAndOrganizationAndStatus(user, org, RequestStatus.PENDING)) {
             throw new IllegalStateException("You already have a pending workforce leave request for this organization.");
         }
 
@@ -104,13 +112,13 @@ public class LeaveRequestService {
         request.setIsHalfDay(dto != null && Boolean.TRUE.equals(dto.getIsHalfDay()));
         request.setIsEmergency(dto != null && Boolean.TRUE.equals(dto.getIsEmergency()));
         request.setAttachmentUrl(dto != null ? dto.getAttachmentUrl() : null);
-        request.setStatus(LeaveRequest.LeaveRequestStatus.PENDING);
+        request.setStatus(RequestStatus.PENDING);
 
         LeaveRequest saved = leaveRequestRepository.save(request);
 
         List<OrganizationMembership> members = membershipRepository.findByOrganizationId(orgId);
         for (OrganizationMembership m : members) {
-            if (m.getOrgRole() != null && "ADMIN".equals(m.getOrgRole().getName())) {
+            if (m.getOrgRole() != null && m.getOrgRole().isBuiltinAdmin()) {
                 notificationService.createAndSend(m.getUser(), user,
                         NotificationEvent.LEAVE_REQUESTED,
                         "Leave Request: " + user.getUsername(),
@@ -134,7 +142,7 @@ public class LeaveRequestService {
             throw new IllegalArgumentException("Leave request does not belong to this organization");
         }
 
-        if (request.getStatus() != LeaveRequest.LeaveRequestStatus.PENDING) {
+        if (request.getStatus() != RequestStatus.PENDING) {
             throw new IllegalStateException("This leave request has already been " + request.getStatus());
         }
 
@@ -143,10 +151,35 @@ public class LeaveRequestService {
             throw new UnauthorizedActionException("You cannot approve your own leave request. Another Admin must approve it.");
         }
 
-        request.setStatus(LeaveRequest.LeaveRequestStatus.APPROVED);
+        request.setStatus(RequestStatus.APPROVED);
         request.setReviewedBy(adminUser);
         request.setReviewedAt(LocalDateTime.now());
         LeaveRequest saved = leaveRequestRepository.save(request);
+
+        // Workflow 2.4: approved leave reassigns the employee's active tasks to the
+        // approving admin and unassigns pending (not started) tasks so they can be
+        // picked up by other members. Only org-scoped, non-terminal tasks are touched;
+        // original task status is preserved (no forced reset to IN_PROGRESS).
+        List<Task> employeeActiveTasks = taskRepository.findByAssignee(employee).stream()
+                .filter(t -> t.getOrg() != null && t.getOrg().getId().equals(orgId))
+                .filter(t -> !t.getCurrentStatus().isTerminal())
+                .collect(Collectors.toList());
+
+        for (Task task : employeeActiveTasks) {
+            if (task.getCurrentStatus() == TaskStatus.TODO) {
+                // Pending (not started) task: unassign so another member can claim it.
+                task.setAssignee(null);
+            } else {
+                // Active task (IN_PROGRESS/SUBMITTED/REJECTED): reassign to the approving admin.
+                task.setAssignee(adminUser);
+                notificationService.createAndSend(adminUser, employee,
+                        NotificationEvent.TASK_ASSIGNED,
+                        "Task Reassigned",
+                        "Task \"" + task.getTitle() + "\" was reassigned to you because " + employee.getUsername() + " is on approved leave.",
+                        task, "leave-reassign:" + task.getId(), adminUser);
+            }
+            taskRepository.save(task);
+        }
 
         notificationService.createAndSend(employee, adminUser,
                 NotificationEvent.LEAVE_APPROVED,
@@ -169,11 +202,11 @@ public class LeaveRequestService {
             throw new IllegalArgumentException("Leave request does not belong to this organization");
         }
 
-        if (request.getStatus() != LeaveRequest.LeaveRequestStatus.PENDING) {
+        if (request.getStatus() != RequestStatus.PENDING) {
             throw new IllegalStateException("This leave request has already been " + request.getStatus());
         }
 
-        request.setStatus(LeaveRequest.LeaveRequestStatus.REJECTED);
+        request.setStatus(RequestStatus.REJECTED);
         request.setReviewedBy(adminUser);
         request.setReviewedAt(LocalDateTime.now());
         request.setAdminComment(adminComment);
@@ -201,16 +234,16 @@ public class LeaveRequestService {
             throw new UnauthorizedActionException("You are not authorized to cancel this leave request");
         }
 
-        if (request.getStatus() != LeaveRequest.LeaveRequestStatus.PENDING) {
+        if (request.getStatus() != RequestStatus.PENDING) {
             throw new IllegalStateException("Cannot cancel leave request because it is already in status: " + request.getStatus());
         }
 
-        request.setStatus(LeaveRequest.LeaveRequestStatus.CANCELLED);
+        request.setStatus(RequestStatus.CANCELLED);
         LeaveRequest saved = leaveRequestRepository.save(request);
 
         List<OrganizationMembership> members = membershipRepository.findByOrganizationId(orgId);
         for (OrganizationMembership m : members) {
-            if (m.getOrgRole() != null && "ADMIN".equals(m.getOrgRole().getName())) {
+            if (m.getOrgRole() != null && m.getOrgRole().isBuiltinAdmin()) {
                 notificationService.createAndSend(m.getUser(), user,
                         NotificationEvent.LEAVE_CANCELLED,
                         "Leave Request Cancelled",
@@ -255,7 +288,7 @@ public class LeaveRequestService {
                 .orElseThrow(() -> new IllegalArgumentException("Organization not found: " + orgId));
 
         return leaveRequestRepository
-                .findByUserAndOrganizationAndStatus(user, org, LeaveRequest.LeaveRequestStatus.PENDING)
+                .findByUserAndOrganizationAndStatus(user, org, RequestStatus.PENDING)
                 .map(this::mapToLeaveRequestDTO)
                 .orElse(null);
     }

@@ -10,6 +10,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import com.example.taskflow.audit.application.SecurityAuditService;
 import com.example.taskflow.identity.domain.PasswordResetToken;
@@ -92,8 +94,13 @@ public class PasswordResetService {
         // Invalidate ALL refresh tokens
         refreshTokenService.deleteByUserId(user.getId());
 
-        // Send email
-        emailService.sendPasswordChangedNotification(user.getEmail(), user.getUsername(), user.getLastLoginIp());
+        // Send email after commit (W15-H1: SMTP failure must not roll back the password reset)
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                emailService.sendPasswordChangedNotification(user.getEmail(), user.getUsername(), user.getLastLoginIp());
+            }
+        });
         
         securityAuditService.record("PASSWORD_RESET", user.getId(), user.getUsername(), null, null, null, true);
     }

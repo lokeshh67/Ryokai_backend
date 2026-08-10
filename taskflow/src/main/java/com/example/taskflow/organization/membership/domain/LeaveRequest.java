@@ -54,7 +54,7 @@ public class LeaveRequest {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
-    private LeaveRequestStatus status = LeaveRequestStatus.PENDING;
+    private RequestStatus status = RequestStatus.PENDING;
 
     @Column(name = "admin_comment", columnDefinition = "TEXT")
     private String adminComment;
@@ -69,11 +69,4 @@ public class LeaveRequest {
 
     @Column(name = "reviewed_at")
     private LocalDateTime reviewedAt;
-
-    public enum LeaveRequestStatus {
-        PENDING,
-        APPROVED,
-        REJECTED,
-        CANCELLED
-    }
 }

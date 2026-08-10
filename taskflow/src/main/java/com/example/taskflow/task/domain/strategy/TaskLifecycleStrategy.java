@@ -16,6 +16,8 @@ public interface TaskLifecycleStrategy {
     boolean canReassign(User u, Task t);
     boolean canArchive(User u, Task t);
     boolean canEditDependency(User u, Task t);
+    boolean canComplete(User u, Task t);
+    boolean canRecall(User u, Task t);
     boolean validateDependencyLink(Task source, Task target);
     Set<TaskStatus> allowedTransitions(Task t);
 }

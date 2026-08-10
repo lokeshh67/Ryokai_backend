@@ -161,7 +161,14 @@ public class Task {
     @OrderBy("changedAt DESC")
     private List<TaskStatusHistory> history = new ArrayList<>();
 
-    @OneToMany(mappedBy = "task", cascade = CascadeType.ALL, fetch = FetchType.LAZY, orphanRemoval = true)
+    // Evidence is append-only / soft-deletable for audit continuity (see
+    // TaskEvidence.deleted, deletedBy, deletedAt). It must NOT be cascade-
+    // deleted together with the Task: cascade + orphanRemoval here would
+    // hard-delete evidence rows when the Task is deleted, destroying the
+    // audit trail. Evidence is only ever soft-deleted explicitly, via
+    // TaskEvidenceRepository.deleteByTask_Id (bulk) or the per-evidence
+    // delete flow in TaskEvidenceService.
+    @OneToMany(mappedBy = "task", fetch = FetchType.LAZY)
     @OrderBy("createdAt DESC")
     private List<TaskEvidence> evidence = new ArrayList<>();
 

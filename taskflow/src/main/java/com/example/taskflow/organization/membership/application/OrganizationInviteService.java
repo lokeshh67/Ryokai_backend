@@ -83,7 +83,7 @@ public class OrganizationInviteService {
         Role role = roleRepository.findById(roleId)
                 .orElseThrow(() -> new IllegalArgumentException("Role not found"));
 
-        if ("ADMIN".equals(role.getName())) {
+        if (role.isBuiltinAdmin()) {
             throw new IllegalArgumentException("Only one Admin is allowed in the organization. You cannot invite another Admin.");
         }
 
@@ -128,7 +128,7 @@ public class OrganizationInviteService {
         Role role = roleRepository.findById(roleId)
                 .orElseThrow(() -> new IllegalArgumentException("Role not found"));
 
-        if ("ADMIN".equals(role.getName())) {
+        if (role.isBuiltinAdmin()) {
             throw new IllegalArgumentException("Only one Admin is allowed in the organization. You cannot invite another Admin.");
         }
 
@@ -201,16 +201,19 @@ public class OrganizationInviteService {
             throw new IllegalStateException("You are already a member of an organization. Leave your current organization first.");
         }
 
-        invite.setStatus(InviteStatus.ACCEPTED);
-        invite.setAcceptedAt(LocalDateTime.now());
-        inviteRepository.save(invite);
-
-        // Create membership
+        // Create membership FIRST (dependent operation) — the invite must only
+        // be marked ACCEPTED once the membership is persisted, so a failure
+        // here leaves the invite PENDING instead of consumed-but-not-a-member.
         OrganizationMembership membership = new OrganizationMembership();
         membership.setUser(user);
         membership.setOrganization(invite.getOrganization());
         membership.setOrgRole(invite.getOrgRole());
         membershipRepository.save(membership);
+
+        // Mark invite consumed only after the dependent operation succeeded
+        invite.setStatus(InviteStatus.ACCEPTED);
+        invite.setAcceptedAt(LocalDateTime.now());
+        inviteRepository.save(invite);
 
         // Notify the inviter
         notificationService.createAndSend(invite.getInvitedBy(), user, NotificationEvent.ORG_INVITE_ACCEPTED,
@@ -244,8 +247,18 @@ public class OrganizationInviteService {
             throw new IllegalStateException("You are already a member of an organization. Leave your current organization first.");
         }
 
+        // Create membership FIRST (dependent operation) — the invite must only
+        // be marked ACCEPTED once the membership is persisted, so a failure
+        // here leaves the invite PENDING instead of consumed-but-not-a-member.
+        OrganizationMembership membership = new OrganizationMembership();
+        membership.setUser(user);
+        membership.setOrganization(invite.getOrganization());
+        membership.setOrgRole(invite.getOrgRole());
+        membershipRepository.save(membership);
+
         // Bug #7 Fix: Make shareable links single-use by default to enforce "Controlled Onboarding".
         // The invite is always marked ACCEPTED regardless of whether it was bound to a specific inviteeUser.
+        // Mark invite consumed only after the dependent operation succeeded.
         invite.setStatus(InviteStatus.ACCEPTED);
         invite.setAcceptedAt(LocalDateTime.now());
         
@@ -256,12 +269,6 @@ public class OrganizationInviteService {
             invite.setInviteeUser(user);
             inviteRepository.save(invite);
         }
-
-        OrganizationMembership membership = new OrganizationMembership();
-        membership.setUser(user);
-        membership.setOrganization(invite.getOrganization());
-        membership.setOrgRole(invite.getOrgRole());
-        membershipRepository.save(membership);
 
         notificationService.createAndSend(invite.getInvitedBy(), user, NotificationEvent.ORG_INVITE_ACCEPTED,
             "Invite Accepted",
@@ -325,7 +332,7 @@ public class OrganizationInviteService {
         OrganizationMembership membership = membershipRepository.findByUserAndOrganization(caller, org)
                 .orElseThrow(() -> new UnauthorizedActionException("You are not a member of this organization"));
         
-        if (caller.isSuperAdmin() || (membership.getOrgRole() != null && "ADMIN".equals(membership.getOrgRole().getName()))) {
+        if (caller.isSuperAdmin() || (membership.getOrgRole() != null && membership.getOrgRole().isBuiltinAdmin())) {
             return;
         }
 

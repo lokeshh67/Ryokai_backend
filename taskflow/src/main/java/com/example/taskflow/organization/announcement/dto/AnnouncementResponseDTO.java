@@ -9,6 +9,7 @@ public class AnnouncementResponseDTO {
     private Long id;
     private String title;
     private String content;
+    private boolean pinned;
     private UserSummaryDTO author;
     private LocalDateTime createdAt;
 
@@ -16,6 +17,7 @@ public class AnnouncementResponseDTO {
         this.id = announcement.getId();
         this.title = announcement.getTitle();
         this.content = announcement.getContent();
+        this.pinned = announcement.isPinned();
         this.author = new UserSummaryDTO(
                 announcement.getAuthor().getId(), 
                 announcement.getAuthor().getUsername()
@@ -45,6 +47,14 @@ public class AnnouncementResponseDTO {
 
     public void setContent(String content) {
         this.content = content;
+    }
+
+    public boolean isPinned() {
+        return pinned;
+    }
+
+    public void setPinned(boolean pinned) {
+        this.pinned = pinned;
     }
 
     public UserSummaryDTO getAuthor() {

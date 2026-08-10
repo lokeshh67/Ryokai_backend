@@ -68,7 +68,7 @@ public class LeaveRequestController {
     }
 
     @PostMapping("/{requestId}/approve")
-    @PreAuthorize("hasPermission(#id, 'Organization', 'LEAVE_APPROVE') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
+    @PreAuthorize("hasPermission(#id, 'Organization', 'LEAVE_APPROVE') or hasRole('SUPER_ADMIN')")
     public ResponseEntity<LeaveRequestDTO> approveLeave(
             @PathVariable @Min(1) Long id,
             @PathVariable @Min(1) Long requestId,
@@ -78,7 +78,7 @@ public class LeaveRequestController {
     }
 
     @PostMapping("/{requestId}/reject")
-    @PreAuthorize("hasPermission(#id, 'Organization', 'LEAVE_APPROVE') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
+    @PreAuthorize("hasPermission(#id, 'Organization', 'LEAVE_APPROVE') or hasRole('SUPER_ADMIN')")
     public ResponseEntity<LeaveRequestDTO> rejectLeave(
             @PathVariable @Min(1) Long id,
             @PathVariable @Min(1) Long requestId,

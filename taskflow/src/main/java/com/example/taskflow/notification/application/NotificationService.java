@@ -6,6 +6,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import com.example.taskflow.integration.websocket.RealtimeBroadcaster;
 import com.example.taskflow.notification.domain.Notification;
@@ -73,11 +75,16 @@ public class NotificationService {
         domainEventPublisher.publish(new com.example.taskflow.notification.event.NotificationCreatedEvent(dto, recipient.getUsername(), unreadCount));
         
         if (recipient.isEmailNotificationsEnabled() && recipient.getEmail() != null) {
-            log.info("Sending email notification to {}", recipient.getEmail());
+            log.info("Scheduling email notification to {} after commit", recipient.getEmail());
             emailRenderers.stream()
                 .filter(r -> r.supports(type))
                 .findFirst()
-                .ifPresent(r -> r.renderAndSend(recipient, actor, task, dedupKey));
+                .ifPresent(r -> TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        r.renderAndSend(recipient, actor, task, dedupKey);
+                    }
+                }));
         }
     }
     

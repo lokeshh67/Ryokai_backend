@@ -1,5 +1,7 @@
 package com.example.taskflow.organization.membership.application;
 
+import com.example.taskflow.organization.membership.domain.RequestStatus;
+
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -92,7 +94,7 @@ public class ExitRequestService {
         dto.setOwnedProjectsCount(ownedProjects.size());
         dto.setTeamLeadCount(ledTeams.size());
         dto.setDetails(details);
-        dto.setCanSubmit(true);
+        dto.setCanSubmit(openTasks.isEmpty() && ownedProjects.isEmpty() && ledTeams.isEmpty());
         return dto;
     }
 
@@ -105,24 +107,29 @@ public class ExitRequestService {
             throw new IllegalArgumentException("You are not a member of this organization");
         }
 
-        if (exitRequestRepository.existsByUserAndOrganizationAndStatus(user, org, ExitRequest.ExitRequestStatus.PENDING) ||
-            exitRequestRepository.existsByUserAndOrganizationAndStatus(user, org, ExitRequest.ExitRequestStatus.OFFBOARDING)) {
+        if (exitRequestRepository.existsByUserAndOrganizationAndStatus(user, org, RequestStatus.PENDING) ||
+            exitRequestRepository.existsByUserAndOrganizationAndStatus(user, org, RequestStatus.OFFBOARDING)) {
             throw new IllegalStateException("You already have an active exit request for this organization.");
         }
 
         ExitBlockersDTO blockers = getExitBlockers(orgId, user);
+        if (!blockers.isCanSubmit()) {
+            throw new IllegalStateException(
+                    "Cannot submit exit request while you have active commitments in this organization:\n"
+                    + String.join("\n", blockers.getDetails()));
+        }
 
         ExitRequest request = new ExitRequest();
         request.setUser(user);
         request.setOrganization(org);
         request.setReason(createDto != null ? createDto.getReason() : null);
-        request.setStatus(ExitRequest.ExitRequestStatus.PENDING);
+        request.setStatus(RequestStatus.PENDING);
         ExitRequest saved = exitRequestRepository.save(request);
 
         // Notify admins
         List<OrganizationMembership> members = membershipRepository.findByOrganizationId(orgId);
         for (OrganizationMembership m : members) {
-            if (m.getOrgRole() != null && "ADMIN".equals(m.getOrgRole().getName())) {
+            if (m.getOrgRole() != null && m.getOrgRole().isBuiltinAdmin()) {
                 notificationService.createAndSend(m.getUser(), user,
                         NotificationEvent.EXIT_REQUESTED,
                         "Exit Request: " + user.getUsername(),
@@ -146,7 +153,7 @@ public class ExitRequestService {
             throw new IllegalArgumentException("Exit request does not belong to this organization");
         }
 
-        if (request.getStatus() != ExitRequest.ExitRequestStatus.PENDING && request.getStatus() != ExitRequest.ExitRequestStatus.OFFBOARDING) {
+        if (request.getStatus() != RequestStatus.PENDING && request.getStatus() != RequestStatus.OFFBOARDING) {
             throw new IllegalStateException("This exit request cannot be processed as its current status is " + request.getStatus());
         }
 
@@ -166,8 +173,8 @@ public class ExitRequestService {
         request.setReviewedBy(adminUser);
         request.setReviewedAt(LocalDateTime.now());
 
-        if (triggerOffboarding && request.getStatus() == ExitRequest.ExitRequestStatus.PENDING) {
-            request.setStatus(ExitRequest.ExitRequestStatus.OFFBOARDING);
+        if (triggerOffboarding && request.getStatus() == RequestStatus.PENDING) {
+            request.setStatus(RequestStatus.OFFBOARDING);
             ExitRequest saved = exitRequestRepository.save(request);
             notificationService.createAndSend(leavingUser, adminUser,
                     NotificationEvent.EXIT_APPROVED,
@@ -182,7 +189,7 @@ public class ExitRequestService {
         membershipRepository.findByUserAndOrganization(leavingUser, org)
                 .ifPresent(membershipRepository::delete);
 
-        request.setStatus(ExitRequest.ExitRequestStatus.COMPLETED);
+        request.setStatus(RequestStatus.COMPLETED);
         request.setEffectiveExitDate(LocalDate.now());
         ExitRequest saved = exitRequestRepository.save(request);
 
@@ -207,11 +214,11 @@ public class ExitRequestService {
             throw new IllegalArgumentException("Exit request does not belong to this organization");
         }
 
-        if (request.getStatus() != ExitRequest.ExitRequestStatus.PENDING && request.getStatus() != ExitRequest.ExitRequestStatus.OFFBOARDING) {
+        if (request.getStatus() != RequestStatus.PENDING && request.getStatus() != RequestStatus.OFFBOARDING) {
             throw new IllegalStateException("This exit request is already in status " + request.getStatus());
         }
 
-        request.setStatus(ExitRequest.ExitRequestStatus.REJECTED);
+        request.setStatus(RequestStatus.REJECTED);
         request.setReviewedBy(adminUser);
         request.setReviewedAt(LocalDateTime.now());
         request.setDecisionComment(decisionComment);
@@ -239,16 +246,16 @@ public class ExitRequestService {
             throw new UnauthorizedActionException("You are not authorized to cancel this exit request");
         }
 
-        if (request.getStatus() != ExitRequest.ExitRequestStatus.PENDING && request.getStatus() != ExitRequest.ExitRequestStatus.OFFBOARDING) {
+        if (request.getStatus() != RequestStatus.PENDING && request.getStatus() != RequestStatus.OFFBOARDING) {
             throw new IllegalStateException("Cannot cancel request because it is already in status: " + request.getStatus());
         }
 
-        request.setStatus(ExitRequest.ExitRequestStatus.CANCELLED);
+        request.setStatus(RequestStatus.CANCELLED);
         ExitRequest saved = exitRequestRepository.save(request);
 
         List<OrganizationMembership> members = membershipRepository.findByOrganizationId(orgId);
         for (OrganizationMembership m : members) {
-            if (m.getOrgRole() != null && "ADMIN".equals(m.getOrgRole().getName())) {
+            if (m.getOrgRole() != null && m.getOrgRole().isBuiltinAdmin()) {
                 notificationService.createAndSend(m.getUser(), user,
                         NotificationEvent.EXIT_CANCELLED,
                         "Exit Request Cancelled",
@@ -298,7 +305,7 @@ public class ExitRequestService {
                 .orElseThrow(() -> new IllegalArgumentException("Organization not found: " + orgId));
 
         return exitRequestRepository
-                .findByUserAndOrganizationAndStatusIn(user, org, List.of(ExitRequest.ExitRequestStatus.PENDING, ExitRequest.ExitRequestStatus.OFFBOARDING)).stream()
+                .findByUserAndOrganizationAndStatusIn(user, org, List.of(RequestStatus.PENDING, RequestStatus.OFFBOARDING)).stream()
                 .findFirst()
                 .map(this::mapToExitRequestDTO)
                 .orElse(null);

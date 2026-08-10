@@ -1,6 +1,7 @@
 package com.example.taskflow.goal.application;
 
 import com.example.taskflow.goal.domain.Goal;
+import com.example.taskflow.goal.domain.GoalStatus;
 import com.example.taskflow.goal.domain.KeyResult;
 import com.example.taskflow.organization.core.domain.Organization;
 import com.example.taskflow.user.domain.User;
@@ -75,7 +76,10 @@ public class GoalService {
         goal.setTitle(req.getTitle());
         goal.setDescription(req.getDescription());
         goal.setPeriod(req.getPeriod());
-        if (req.getStatus() != null) goal.setStatus(req.getStatus());
+        if (req.getStatus() != null) {
+            validateGoalStatusTransition(goal.getStatus(), req.getStatus());
+            goal.setStatus(req.getStatus());
+        }
         goal.setStartDate(req.getStartDate());
         goal.setEndDate(req.getEndDate());
 
@@ -95,6 +99,30 @@ public class GoalService {
         // Progress is server-computed as the average of each key result's
         // completion fraction, not client-submitted
         goal.setProgress(computeProgress(goal.getKeyResults()));
+    }
+
+    /**
+     * Guards goal status transitions against illegal jumps.
+     * Permitted: free movement between the active health states (ON_TRACK,
+     * AT_RISK, OFF_TRACK), any active state -> ACHIEVED, and idempotent
+     * same-status updates. ACHIEVED is terminal: no transition out of it
+     * is allowed.
+     */
+    private void validateGoalStatusTransition(GoalStatus from, GoalStatus to) {
+        if (from == to) return;
+        boolean allowed;
+        if (from == GoalStatus.ON_TRACK) {
+            allowed = to == GoalStatus.AT_RISK || to == GoalStatus.OFF_TRACK || to == GoalStatus.ACHIEVED;
+        } else if (from == GoalStatus.AT_RISK) {
+            allowed = to == GoalStatus.ON_TRACK || to == GoalStatus.OFF_TRACK || to == GoalStatus.ACHIEVED;
+        } else if (from == GoalStatus.OFF_TRACK) {
+            allowed = to == GoalStatus.ON_TRACK || to == GoalStatus.AT_RISK || to == GoalStatus.ACHIEVED;
+        } else {
+            allowed = false; // ACHIEVED is terminal
+        }
+        if (!allowed) {
+            throw new IllegalStateException("Illegal goal status transition: " + from + " -> " + to);
+        }
     }
 
     private int computeProgress(List<KeyResult> keyResults) {

@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.example.taskflow.organization.core.domain.Organization;
 import com.example.taskflow.project.domain.Project;
+import com.example.taskflow.project.domain.ProjectScope;
 import com.example.taskflow.crew.domain.Crew;
 import com.example.taskflow.team.domain.Team;
 import com.example.taskflow.user.domain.User;
@@ -175,6 +176,7 @@ public class ProjectService {
         project.setDueDate(dto.getDueDate());
         project.setCreatedBy(currentUser);
         project.setStatus(Project.ProjectStatus.ACTIVE);
+        project.setScope(ProjectScope.PERSONAL);
 
         if (dto.getTeamId() != null) {
             Team team = teamRepository.findById(dto.getTeamId())
@@ -185,6 +187,7 @@ public class ProjectService {
             project.setTeam(team);
             // Automatically set organization to team's organization
             project.setOrganization(team.getOrganization());
+            project.setScope(ProjectScope.ORGANIZATION);
         } else if (dto.getOrganizationId() != null) {
             Organization org = organizationRepository.findById(dto.getOrganizationId())
                     .orElseThrow(() -> new RuntimeException("Organization not found"));
@@ -192,11 +195,13 @@ public class ProjectService {
                 throw new org.springframework.security.access.AccessDeniedException("You do not have permission to create organizational projects.");
             }
             project.setOrganization(org);
+            project.setScope(ProjectScope.ORGANIZATION);
         } else if (dto.getCrewId() != null) {
             Crew crew = crewRepository.findById(dto.getCrewId())
                     .orElseThrow(() -> new RuntimeException("Crew not found"));
             project.setCrew(crew);
-            
+            project.setScope(ProjectScope.CREW);
+
             if (dto.getCollaboratorIds() != null) {
                 java.util.Set<User> collaborators = new java.util.HashSet<>();
                 for (Long cid : dto.getCollaboratorIds()) {
@@ -219,7 +224,10 @@ public class ProjectService {
         if (dto.getName() != null) project.setName(dto.getName());
         if (dto.getDescription() != null) project.setDescription(dto.getDescription());
         if (dto.getDueDate() != null) project.setDueDate(dto.getDueDate());
-        if (dto.getStatus() != null) project.setStatus(dto.getStatus());
+        if (dto.getStatus() != null) {
+            validateProjectStatusTransition(project.getStatus(), dto.getStatus());
+            project.setStatus(dto.getStatus());
+        }
         
         boolean changingOrgOrTeam = dto.getTeamId() != null || dto.getOrganizationId() != null;
         if (changingOrgOrTeam && project.getOrganization() != null) {
@@ -340,6 +348,27 @@ public class ProjectService {
     }
 
 
+
+    /**
+     * Guards project status transitions against illegal jumps.
+     * Permitted: ACTIVE -> COMPLETED, ACTIVE -> ARCHIVED, COMPLETED -> ARCHIVED,
+     * and idempotent same-status updates. COMPLETED and ARCHIVED are terminal
+     * for reactivation: no transition back to ACTIVE is allowed.
+     */
+    private void validateProjectStatusTransition(Project.ProjectStatus from, Project.ProjectStatus to) {
+        if (from == to) return;
+        boolean allowed;
+        if (from == Project.ProjectStatus.ACTIVE) {
+            allowed = to == Project.ProjectStatus.COMPLETED || to == Project.ProjectStatus.ARCHIVED;
+        } else if (from == Project.ProjectStatus.COMPLETED) {
+            allowed = to == Project.ProjectStatus.ARCHIVED;
+        } else {
+            allowed = false; // ARCHIVED is terminal
+        }
+        if (!allowed) {
+            throw new IllegalStateException("Illegal project status transition: " + from + " -> " + to);
+        }
+    }
 
     public ProjectResponseDTO toResponseDTO(Project p) {
         long total = p.getTasksTotal() != null ? p.getTasksTotal() : 0L;

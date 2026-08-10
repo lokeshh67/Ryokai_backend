@@ -124,7 +124,7 @@ public class OrganizationMemberService {
         Role newRole = roleRepository.findById(newRoleId)
                 .orElseThrow(() -> new IllegalArgumentException("Role not found"));
 
-        if ("ADMIN".equals(newRole.getName())) {
+        if (newRole.isBuiltinAdmin()) {
             throw new IllegalArgumentException("Only one Admin is allowed in the organization. You cannot promote another member to Admin. Use the Transfer Ownership flow instead.");
         }
 
@@ -134,7 +134,7 @@ public class OrganizationMemberService {
                 "Role does not belong to this organization. Cross-org role assignment is not allowed.");
         }
 
-        if (callerUser.getId().equals(userId) && membership.getOrgRole() != null && "ADMIN".equals(membership.getOrgRole().getName()) && !"ADMIN".equals(newRole.getName())) {
+        if (callerUser.getId().equals(userId) && membership.getOrgRole() != null && membership.getOrgRole().isBuiltinAdmin() && !newRole.isBuiltinAdmin()) {
             org.ensureNotLastAdmin(user);
         }
 

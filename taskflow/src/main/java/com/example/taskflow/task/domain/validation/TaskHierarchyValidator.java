@@ -1,5 +1,7 @@
 package com.example.taskflow.task.domain.validation;
 
+import com.example.taskflow.organization.membership.domain.RequestStatus;
+
 import java.time.LocalDate;
 import java.util.List;
 import org.springframework.stereotype.Component;
@@ -60,7 +62,7 @@ public class TaskHierarchyValidator {
 
         boolean hasExit = exitRequestRepository.existsByUserIdAndOrganizationIdAndStatusIn(
                 assignee.getId(), orgId,
-                List.of(ExitRequest.ExitRequestStatus.PENDING, ExitRequest.ExitRequestStatus.APPROVED));
+                List.of(RequestStatus.PENDING, RequestStatus.APPROVED));
         if (hasExit) {
             throw new IllegalStateException("Cannot assign task: Assignee has a pending or approved exit request (offboarding in progress).");
         }
@@ -68,7 +70,7 @@ public class TaskHierarchyValidator {
         LocalDate checkDate = (taskDueDate != null) ? taskDueDate : LocalDate.now();
         List<LeaveRequest> approvedLeaves = leaveRequestRepository.findOverlappingLeaves(
                 assignee.getId(), orgId,
-                LeaveRequest.LeaveRequestStatus.APPROVED,
+                RequestStatus.APPROVED,
                 checkDate, checkDate);
 
         if (!approvedLeaves.isEmpty()) {

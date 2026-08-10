@@ -62,10 +62,10 @@ public class Organization {
 
     public void ensureNotLastAdmin(User user) {
         long adminCount = this.memberships.stream()
-                .filter(m -> m.getOrgRole() != null && "ADMIN".equals(m.getOrgRole().getName()))
+                .filter(m -> m.getOrgRole() != null && m.getOrgRole().isBuiltinAdmin())
                 .count();
         boolean isAdmin = this.memberships.stream()
-                .anyMatch(m -> m.getUser().getId().equals(user.getId()) && m.getOrgRole() != null && "ADMIN".equals(m.getOrgRole().getName()));
+                .anyMatch(m -> m.getUser().getId().equals(user.getId()) && m.getOrgRole() != null && m.getOrgRole().isBuiltinAdmin());
         if (isAdmin && adminCount <= 1) {
             throw new IllegalStateException(
                     "Cannot remove the last Admin of the organization. Promote another member to Admin first.");

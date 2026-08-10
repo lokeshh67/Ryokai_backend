@@ -108,9 +108,21 @@ public class RefreshTokenService {
         return refreshTokenRepository.findByTokenHash(tokenHash).orElse(null);
     }
 
+    /**
+     * Logout-path revocation (audit W06-C2 fix): marks the refresh token as used
+     * BEFORE deleting it, closing the replay window between the access-token
+     * denylist and the DB delete. Any refresh attempt that observes the row in
+     * that window sees {@code used = true} and triggers REUSE_DETECTED (revoking
+     * all sessions) instead of silently issuing a fresh token pair.
+     *
+     * <p>{@code markAsUsed} is the same atomic {@code UPDATE ... WHERE used = false}
+     * guard used by the rotation flow in {@link #verifyToken(String)}; both
+     * statements run inside this single transaction, so they commit together.
+     */
     @Transactional
     public void deleteByToken(String rawToken) {
         String tokenHash = hashToken(rawToken);
+        refreshTokenRepository.markAsUsed(tokenHash);
         refreshTokenRepository.deleteByTokenHash(tokenHash);
     }
     

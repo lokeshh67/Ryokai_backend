@@ -88,7 +88,9 @@ public class OrgTaskStrategy implements TaskLifecycleStrategy, TaskScopeBehavior
 
     @Override
     public Set<TaskStatus> allowedTransitions(Task t) {
-        return EnumSet.of(TaskStatus.TODO, TaskStatus.IN_PROGRESS, TaskStatus.SUBMITTED, TaskStatus.APPROVED, TaskStatus.REJECTED, TaskStatus.COMPLETED);
+        // Org workflow: TODO -> IN_PROGRESS -> SUBMITTED -> APPROVED / REJECTED.
+        // COMPLETED is not a valid org status (it is Personal/Crew-specific).
+        return EnumSet.of(TaskStatus.TODO, TaskStatus.IN_PROGRESS, TaskStatus.SUBMITTED, TaskStatus.APPROVED, TaskStatus.REJECTED);
     }
 
     @Override
@@ -99,12 +101,28 @@ public class OrgTaskStrategy implements TaskLifecycleStrategy, TaskScopeBehavior
 
     @Override
     public boolean canApprove(User u, Task t) {
+        // Assignee self-approval is strictly forbidden (domain invariant).
+        // Task.canBeReviewedBy() enforces the assignee != reviewer rule.
+        if (u == null || !t.canBeReviewedBy(u)) {
+            return false;
+        }
         return check(u, t, PermissionCode.TASK_APPROVE);
     }
 
     @Override
     public boolean canReject(User u, Task t) {
         return canApprove(u, t);
+    }
+
+    @Override
+    public boolean canComplete(User u, Task t) {
+        // Org tasks never complete directly — onComplete() routes completion to SUBMITTED for review.
+        return false;
+    }
+
+    @Override
+    public boolean canRecall(User u, Task t) {
+        return u != null && t.getAssignee() != null && t.getAssignee().getId().equals(u.getId());
     }
     
     @Override

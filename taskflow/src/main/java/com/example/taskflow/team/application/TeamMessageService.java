@@ -43,7 +43,7 @@ public class TeamMessageService {
         // 2. Must be in the team OR manager/director/admin (priority <= 60)
         boolean isTeamMember = teamMemberRepository.existsByIdTeamIdAndIdUserId(team.getId(), user.getId());
         boolean isManagerOrAbove = membership.getOrgRole() != null && 
-                (membership.getOrgRole().getPriority() <= 60 || "ADMIN".equals(membership.getOrgRole().getName()));
+                (membership.getOrgRole().getPriority() <= 60 || membership.getOrgRole().isBuiltinAdmin());
 
         if (!isTeamMember && !isManagerOrAbove) {
             throw new UnauthorizedActionException("You must be a team member or a manager to access this team's discussions");
@@ -94,7 +94,7 @@ public class TeamMessageService {
         OrganizationMembership membership = membershipRepository.findByUserAndOrganization(caller, team.getOrganization())
                 .orElseThrow(() -> new UnauthorizedActionException("You are not a member of the organization"));
         boolean isManagerOrAbove = membership.getOrgRole() != null && 
-                (membership.getOrgRole().getPriority() <= 60 || "ADMIN".equals(membership.getOrgRole().getName()));
+                (membership.getOrgRole().getPriority() <= 60 || membership.getOrgRole().isBuiltinAdmin());
 
         if (!isAuthor && !isManagerOrAbove) {
             throw new UnauthorizedActionException("You are not authorized to delete this message");

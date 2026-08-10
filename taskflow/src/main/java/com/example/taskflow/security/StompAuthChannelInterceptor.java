@@ -2,6 +2,7 @@ package com.example.taskflow.security;
 
 import com.example.taskflow.security.jwt.JwtUtil;
 import com.example.taskflow.identity.application.CustomUserDetailsService;
+import com.example.taskflow.identity.application.TokenDenylistService;
 import com.example.taskflow.user.domain.User;
 import com.example.taskflow.task.domain.model.Task;
 import com.example.taskflow.user.infrastructure.persistence.UserRepository;
@@ -32,6 +33,7 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
 
     private final JwtUtil jwtUtil;
     private final CustomUserDetailsService userDetailsService;
+    private final TokenDenylistService tokenDenylistService;
     private final UserRepository userRepository;
     private final TaskRepository taskRepository;
     private final WhiteboardRepository whiteboardRepository;
@@ -59,8 +61,23 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
                 throw new AuthenticationCredentialsNotFoundException("Invalid token");
             }
             
+            // Denylist check: reject revoked tokens (mirrors JwtAuthenticationFilter)
+            String tokenId = jwtUtil.extractTokenId(token);
+            if (tokenDenylistService.isDenied(tokenId)) {
+                throw new AuthenticationCredentialsNotFoundException("Token has been revoked");
+            }
+            
             String username = jwtUtil.extractUsername(token);
             UserDetails userDetails = userDetailsService.loadUserByUsername(username);
+            
+            // tokenVersion check: reject tokens invalidated by logout-all / password change
+            if (userDetails instanceof CustomUserDetailsService.CustomUserDetails customUser) {
+                Integer jwtVersion = jwtUtil.extractTokenVersion(token);
+                if (jwtVersion == null || !jwtVersion.equals(customUser.getTokenVersion())) {
+                    throw new AuthenticationCredentialsNotFoundException(
+                            "Token invalidated: missing or mismatched version");
+                }
+            }
             
             // Set Principal using username as the principal name
             accessor.setUser(new UsernamePasswordAuthenticationToken(

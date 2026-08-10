@@ -32,7 +32,7 @@ import com.example.taskflow.notification.application.NotificationService;
 public class CrewMembershipService {
 
     public boolean isMember(Long crewId, Long userId) {
-        return false;
+        return crewMemberRepository.existsByIdCrewIdAndIdUserId(crewId, userId);
     }
 
 
@@ -275,9 +275,11 @@ public class CrewMembershipService {
 
         currentCreator.setRole(CrewRole.MEMBER);
         newCreator.setRole(CrewRole.CREATOR);
+        crew.setCreator(newCreator.getUser());
 
         crewMemberRepository.save(currentCreator);
         crewMemberRepository.save(newCreator);
+        crewRepository.save(crew);
     }
 
     @Transactional(readOnly = true)

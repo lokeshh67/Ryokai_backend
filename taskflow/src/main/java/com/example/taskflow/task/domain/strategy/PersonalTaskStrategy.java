@@ -35,6 +35,16 @@ public class PersonalTaskStrategy implements TaskLifecycleStrategy, TaskScopeBeh
     }
 
     @Override
+    public boolean canComplete(User u, Task t) {
+        return u != null && t.getCreator() != null && t.getCreator().getId().equals(u.getId());
+    }
+
+    @Override
+    public boolean canRecall(User u, Task t) {
+        return u != null && t.getAssignee() != null && t.getAssignee().getId().equals(u.getId());
+    }
+
+    @Override
     public boolean validateDependencyLink(Task source, Task target) {
         return target.getMode() == TaskMode.PERSONAL &&
                target.getCreator() != null &&
