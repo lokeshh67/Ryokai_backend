@@ -6,6 +6,7 @@ import org.slf4j.MDC;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.task.TaskDecorator;
+import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
@@ -15,6 +16,7 @@ import java.util.concurrent.RejectedExecutionHandler;
 import java.util.concurrent.ThreadPoolExecutor;
 
 @Configuration
+@EnableAsync
 @EnableScheduling
 public class AsyncConfig {
 
@@ -75,6 +77,31 @@ public class AsyncConfig {
             @Override
             public void rejectedExecution(Runnable r, ThreadPoolExecutor executor) {
                 log.warn("Audit task rejected! Queue full - running on caller thread (back-pressure).");
+                callerRunsPolicy.rejectedExecution(r, executor);
+            }
+        });
+        
+        exec.setWaitForTasksToCompleteOnShutdown(true);
+        exec.setAwaitTerminationSeconds(30);
+        exec.setTaskDecorator(new MdcTaskDecorator());
+
+        exec.initialize();
+        return exec;
+    }
+    
+    @Bean(name = "taskExecutor")
+    public Executor taskExecutor() {
+        ThreadPoolTaskExecutor exec = new ThreadPoolTaskExecutor();
+        exec.setCorePoolSize(4);
+        exec.setMaxPoolSize(8);
+        exec.setQueueCapacity(1000);
+        exec.setThreadNamePrefix("async-");
+        
+        exec.setRejectedExecutionHandler(new RejectedExecutionHandler() {
+            private final ThreadPoolExecutor.CallerRunsPolicy callerRunsPolicy = new ThreadPoolExecutor.CallerRunsPolicy();
+            @Override
+            public void rejectedExecution(Runnable r, ThreadPoolExecutor executor) {
+                log.warn("Async task rejected! Queue full - running on caller thread (back-pressure).");
                 callerRunsPolicy.rejectedExecution(r, executor);
             }
         });

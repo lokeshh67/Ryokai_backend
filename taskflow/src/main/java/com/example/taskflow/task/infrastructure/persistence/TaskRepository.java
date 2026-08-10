@@ -110,14 +110,6 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
                            Pageable pageable);
 
     // Org-scoped task queries (Fix #3: data isolation for Director/Admin)
-    // P1: also include crew tasks for crews the user belongs to
-    @EntityGraph(attributePaths = {"assignee","creator","reviewer","org","team","project","crew"})
-    @Query("SELECT t FROM Task t WHERE (t.org.id = :orgId) " +
-           "OR (t.org IS NULL AND t.crew IS NULL AND t.creator = :user) " +
-           "OR (t.crew.id IN (SELECT cm.id.crewId FROM CrewMember cm WHERE cm.id.userId = :userId))")
-    Page<Task> findByOrganizationIdOrCreatedBy(@Param("orgId") Long orgId, @Param("user") User user,
-                                               @Param("userId") Long userId, Pageable pageable);
-
     /**
      * STRICT org isolation: returns ONLY tasks owned by this organization.
      * No personal tasks, no crew tasks, no created-by fallback — the org

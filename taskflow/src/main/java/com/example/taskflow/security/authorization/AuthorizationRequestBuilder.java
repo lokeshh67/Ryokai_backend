@@ -4,6 +4,7 @@ import com.example.taskflow.user.domain.User;
 import com.example.taskflow.security.PermissionCode;
 import com.example.taskflow.security.ScopeType;
 import com.example.taskflow.security.WorkspaceType;
+import com.example.taskflow.team.infrastructure.persistence.TeamObserverRepository;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;
@@ -11,6 +12,12 @@ import java.util.Set;
 
 @Component
 public class AuthorizationRequestBuilder {
+
+    private final TeamObserverRepository teamObserverRepository;
+
+    public AuthorizationRequestBuilder(TeamObserverRepository teamObserverRepository) {
+        this.teamObserverRepository = teamObserverRepository;
+    }
 
     public AuthorizationRequest build(User user,
             PermissionCode permission,
@@ -63,10 +70,9 @@ public class AuthorizationRequestBuilder {
     public AuthorizationRequest buildFromDto(User user, PermissionCode permission, Object dto, String resourceType) {
         Map<String, Long> context = new java.util.HashMap<>();
         Boolean isPersonal = null;
-
         try {
             // Best-effort context extraction without DB queries (keeps builder focused on
-            // request construction)
+            // request construction); only the TeamObserver lookup below touches a repository.
             java.lang.reflect.Method getProjectId = getMethodSafe(dto.getClass(), "getProjectId");
             if (getProjectId != null)
                 context.put("projectId", (Long) getProjectId.invoke(dto));
@@ -108,8 +114,16 @@ public class AuthorizationRequestBuilder {
                 context.get("crewId"),
                 isPersonalBool);
 
+        // Task creation context: flag read-only TeamObservers so the NOT_OBSERVER
+        // policy predicate (when configured on TASK_CREATE) can veto their writes.
+        Map<String, Object> policyContext = new java.util.HashMap<>();
+        if ("TASK".equalsIgnoreCase(resourceType) && context.get("teamId") != null) {
+            policyContext.put("isObserver",
+                    teamObserverRepository.existsByIdTeamIdAndIdUserId(context.get("teamId"), user.getId()));
+        }
+
         return build(user, permission, resourceType, null, workspaceType, scope, context,
-                java.util.Collections.emptySet());
+                java.util.Collections.emptySet(), policyContext);
     }
 
     private java.lang.reflect.Method getMethodSafe(Class<?> clazz, String methodName) {

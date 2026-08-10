@@ -29,12 +29,41 @@ public class MembershipResolverImpl implements MembershipResolver {
             return AuthorizationDecision.deny("MEMBERSHIP", "Anonymous access is not allowed");
         }
 
-        if (request.getUser().isSuperAdmin()) {
-            return AuthorizationDecision.allow("MEMBERSHIP", "SuperAdmin bypass");
+        Long orgId = extractId(request, "organizationId");
+
+        if (request.getUser().isSuperAdmin() && orgId == null) {
+            // AC-7: a platform super admin must NOT access org-scoped (tenant) data
+            // without an actual org membership. The bypass therefore applies only to
+            // non-org scopes (platform/personal/crew), signalled by the absence of
+            // organizationId in the request context. Org-scoped requests fall through
+            // to the standard membership evaluation below, so a super admin needs a
+            // real org membership to act inside a tenant.
+            return AuthorizationDecision.allow("MEMBERSHIP", "SuperAdmin bypass (non-org scope)");
         }
 
         switch (request.getWorkspaceType()) {
             case PERSONAL:
+                // Personal workspace is owner-only (WorkspaceTypeResolver: "No RBAC;
+                // owner-only access"). When the request targets a specific resource
+                // that names an owner (creator/assignee), require it to be the
+                // caller; otherwise any authenticated user knowing a resource id
+                // (e.g. a personal task id via WebSocket SUBSCRIBE or direct API)
+                // would be granted membership-intrinsic permissions such as
+                // TASK_VIEW. Requests without owner context (creation, scoped
+                // list queries) still pass here - the service layer scopes those.
+                Object personalTargetUserId = request.getPolicyContext().get("targetUserId");
+                Object personalCreatedById = request.getPolicyContext().get("createdById");
+                Long callerId = request.getUser().getId();
+                if (personalTargetUserId instanceof Number n
+                        && !Long.valueOf(n.longValue()).equals(callerId)) {
+                    return AuthorizationDecision.deny("MEMBERSHIP",
+                            "User is not the owner of this Personal resource");
+                }
+                if (personalCreatedById instanceof Number n
+                        && !Long.valueOf(n.longValue()).equals(callerId)) {
+                    return AuthorizationDecision.deny("MEMBERSHIP",
+                            "User is not the creator of this Personal resource");
+                }
                 return AuthorizationDecision.allow("MEMBERSHIP", "User granted access in Personal workspace");
 
             case CREW:
@@ -45,7 +74,6 @@ public class MembershipResolverImpl implements MembershipResolver {
                 return AuthorizationDecision.deny("MEMBERSHIP", "User is not a Crew member");
 
             case ORGANIZATION:
-                Long orgId = extractId(request, "organizationId");
                 if (orgId == null) {
                      return AuthorizationDecision.deny("MEMBERSHIP", "Organization ID required for org-scoped check");
                 }

@@ -18,8 +18,16 @@ public class OwnershipResolverImpl implements OwnershipResolver {
             return AuthorizationDecision.deny("OWNERSHIP", "Anonymous access is not allowed");
         }
 
-        if (request.getUser().isSuperAdmin()) {
-            return AuthorizationDecision.allow("OWNERSHIP", "SuperAdmin bypass");
+        Long orgId = extractOrganizationId(request);
+
+        if (request.getUser().isSuperAdmin() && orgId == null) {
+            // AC-7: a platform super admin must NOT access org-scoped (tenant) data
+            // without an actual org membership. The bypass therefore applies only to
+            // non-org scopes (platform/personal/crew), signalled by the absence of
+            // organizationId in the request context. Org-scoped requests fall through
+            // to the standard ownership evaluation below, so a super admin needs a
+            // real org membership to act inside a tenant.
+            return AuthorizationDecision.allow("OWNERSHIP", "SuperAdmin bypass (non-org scope)");
         }
 
         Set<OwnershipRole> userAssignments = request.getOwnership();
@@ -39,5 +47,13 @@ public class OwnershipResolverImpl implements OwnershipResolver {
         }
 
         return AuthorizationDecision.abstain("User lacks required intrinsic assignment for this specific action");
+    }
+
+    private Long extractOrganizationId(AuthorizationRequest request) {
+        Object idObj = request.getContext().get("organizationId");
+        if (idObj instanceof Number number) {
+            return org.springframework.util.NumberUtils.convertNumberToTargetClass(number, Long.class);
+        }
+        return null;
     }
 }

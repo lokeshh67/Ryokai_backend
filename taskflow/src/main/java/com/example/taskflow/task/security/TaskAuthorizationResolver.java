@@ -12,8 +12,11 @@ import com.example.taskflow.security.authorization.AuthorizationRequest;
 import com.example.taskflow.security.authorization.AuthorizationRequestBuilder;
 import com.example.taskflow.security.authorization.OwnershipRole;
 import com.example.taskflow.security.authorization.WorkspaceTypeResolver;
+import com.example.taskflow.organization.core.domain.Organization;
+import com.example.taskflow.organization.membership.infrastructure.persistence.OrganizationMembershipRepository;
 import com.example.taskflow.task.domain.model.Task;
 import com.example.taskflow.task.infrastructure.persistence.TaskRepository;
+import com.example.taskflow.team.infrastructure.persistence.TeamObserverRepository;
 import com.example.taskflow.user.domain.User;
 
 import java.io.Serializable;
@@ -27,11 +30,17 @@ public class TaskAuthorizationResolver implements AuthorizationResourceResolver 
 
     private final TaskRepository taskRepository;
     private final AuthorizationRequestBuilder requestBuilder;
+    private final OrganizationMembershipRepository membershipRepository;
+    private final TeamObserverRepository teamObserverRepository;
 
     public TaskAuthorizationResolver(TaskRepository taskRepository,
-                                     AuthorizationRequestBuilder requestBuilder) {
+                                     AuthorizationRequestBuilder requestBuilder,
+                                     OrganizationMembershipRepository membershipRepository,
+                                     TeamObserverRepository teamObserverRepository) {
         this.taskRepository = taskRepository;
         this.requestBuilder = requestBuilder;
+        this.membershipRepository = membershipRepository;
+        this.teamObserverRepository = teamObserverRepository;
     }
 
     @Override
@@ -73,7 +82,19 @@ public class TaskAuthorizationResolver implements AuthorizationResourceResolver 
             Map<String, Object> policyContext = new HashMap<>();
             if (task.getAssignee() != null) {
                 policyContext.put("targetUserId", task.getAssignee().getId());
+                policyContext.put("assigneeId", task.getAssignee().getId());
+                policyContext.put("assigneePriority", resolvePriority(task.getAssignee(), task.getOrg()));
             }
+            if (task.getCreator() != null) {
+                policyContext.put("createdById", task.getCreator().getId());
+            }
+            if (task.getReviewer() != null) {
+                policyContext.put("reviewerId", task.getReviewer().getId());
+            }
+            if (task.getOrg() != null) {
+                policyContext.put("reviewerPriority", resolvePriority(user, task.getOrg()));
+            }
+            policyContext.put("isObserver", isObserver(user, task));
 
             return requestBuilder.build(
                     user,
@@ -98,5 +119,27 @@ public class TaskAuthorizationResolver implements AuthorizationResourceResolver 
         Task task = taskRepository.findById(taskId).orElse(null);
         if (task == null) return null;
         return buildRequest(auth, user, task, permissionCode);
+    }
+
+    /**
+     * Resolves the user's organization role priority within the task's org
+     * (lower number = higher rank). Returns null when no membership or role
+     * is present — the REVIEWER_OUTRANKS_ASSIGNEE predicate treats null as a
+     * default pass, so this stays consistent with its declared semantics.
+     */
+    private Integer resolvePriority(User u, Organization org) {
+        if (u == null || org == null) return null;
+        return membershipRepository.findByUserIdAndOrganizationId(u.getId(), org.getId())
+                .map(m -> m.getOrgRole() != null ? m.getOrgRole().getPriority() : null)
+                .orElse(null);
+    }
+
+    /**
+     * True when the acting user is a read-only TeamObserver on the task's team
+     * (NOT_OBSERVER predicate context).
+     */
+    private boolean isObserver(User u, Task task) {
+        if (u == null || task.getTeam() == null) return false;
+        return teamObserverRepository.existsByIdTeamIdAndIdUserId(task.getTeam().getId(), u.getId());
     }
 }

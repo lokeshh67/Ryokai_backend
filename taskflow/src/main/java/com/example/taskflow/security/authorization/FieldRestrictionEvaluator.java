@@ -25,6 +25,12 @@ import com.example.taskflow.organization.rbac.infrastructure.persistence.FieldRe
  * </ol>
  *
  * <p>SYSTEM-tier fields (id, created_at, updated_at, created_by) are always denied.
+ *
+ * <p><b>Wiring (W07-003):</b> this evaluator is invoked from
+ * {@code TaskLifecycleService.updateTask()} for org-scoped task updates, using the
+ * user's org role ID(s) and the non-null fields of the update request. It is NOT yet
+ * wired into project or other resource update paths. Default-open semantics: with no
+ * {@code field_restrictions} rows configured for a role + resource, evaluation grants.
  */
 @Service
 public class FieldRestrictionEvaluator {

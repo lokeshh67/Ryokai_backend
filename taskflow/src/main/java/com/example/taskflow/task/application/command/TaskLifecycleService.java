@@ -23,9 +23,14 @@ import org.springframework.beans.factory.annotation.Value;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import com.example.taskflow.task.application.orchestration.TaskAuditService;
 import com.example.taskflow.task.domain.validation.TaskHierarchyValidator;
 import com.example.taskflow.integration.websocket.RealtimeBroadcaster;
+import com.example.taskflow.security.authorization.AuthorizationDecision;
+import com.example.taskflow.security.authorization.FieldRestrictionEvaluator;
 
 @Service
 @RequiredArgsConstructor
@@ -43,6 +48,7 @@ public class TaskLifecycleService {
     private final TaskResponseMapper taskResponseMapper;
     private final RealtimeBroadcaster realtimeBroadcaster;
     private final TaskHierarchyValidator taskHierarchyValidator;
+    private final FieldRestrictionEvaluator fieldRestrictionEvaluator;
 
     @Value("${app.timezone:UTC}")
     private ZoneId zoneId = ZoneId.of("UTC");
@@ -53,6 +59,21 @@ public class TaskLifecycleService {
         
         if (!taskStrategyFactory.get(task).canEdit(user, task)) {
             throw new UnauthorizedActionException("You are not authorized to edit this task.");
+        }
+
+        // W07-003: enforce field-level restrictions (field_restrictions table) before mutating.
+        // Org-scoped tasks only; personal/crew tasks have no org-RBAC field restrictions.
+        // Default-open: with no restrictions configured for the role + resource, this grants.
+        if (task.getOrg() != null) {
+            List<Long> roleIds = resolveRoleIds(task, user);
+            Set<String> modifiedFields = collectModifiedFields(request);
+            if (!roleIds.isEmpty() && !modifiedFields.isEmpty()) {
+                AuthorizationDecision fieldDecision =
+                        fieldRestrictionEvaluator.evaluate(roleIds, "TASK", modifiedFields);
+                if (fieldDecision.isDenied()) {
+                    throw new UnauthorizedActionException(fieldDecision.reason());
+                }
+            }
         }
 
         if (task.getCurrentStatus() == TaskStatus.APPROVED || task.getCurrentStatus() == TaskStatus.COMPLETED) {
@@ -170,6 +191,36 @@ public class TaskLifecycleService {
         TaskResponseDTO taskDTO = taskResponseMapper.mapToTaskResponseDTO(updated);
         realtimeBroadcaster.broadcastTaskUpdate(taskDTO, taskId);
         return taskDTO;
+    }
+
+    /**
+     * Resolves the user's org role ID(s) for the task's organization.
+     * Mirrors the role resolution used by {@code RBACAuthorizerImpl} (org role only).
+     */
+    private List<Long> resolveRoleIds(Task task, User user) {
+        if (task.getOrg() == null) {
+            return List.of();
+        }
+        return membershipRepository.findByUserAndOrganization(user, task.getOrg())
+                .filter(m -> m.getOrgRole() != null)
+                .map(m -> List.of(m.getOrgRole().getId()))
+                .orElse(List.of());
+    }
+
+    /**
+     * Collects the field names actually being modified in the update request
+     * (non-null = present = being modified). Names match Task entity/DTO property names,
+     * which is the convention expected by {@code field_restrictions.field_name}.
+     */
+    private Set<String> collectModifiedFields(TaskUpdateRequestDTO request) {
+        Set<String> fields = new HashSet<>();
+        if (request.getTitle() != null) fields.add("title");
+        if (request.getDescription() != null) fields.add("description");
+        if (request.getPriority() != null) fields.add("priority");
+        if (request.getDueDate() != null) fields.add("dueDate");
+        if (request.getTags() != null) fields.add("tags");
+        if (request.getProjectId() != null) fields.add("projectId");
+        return fields;
     }
 
     private Task getTask(Long taskId) {
