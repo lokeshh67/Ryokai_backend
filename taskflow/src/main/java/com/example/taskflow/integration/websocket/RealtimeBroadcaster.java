@@ -41,4 +41,14 @@ public class RealtimeBroadcaster {
             log.warn("Failed to send force-disconnect message to user {}: {}", username, e.getMessage());
         }
     }
+
+    /** GitHub App live feed: webhook-driven PR/commit updates for a repository. */
+    @Async("realtimeExecutor")
+    public void broadcastGithubEvent(String repoFullName, Object payload) {
+        try {
+            messagingTemplate.convertAndSend("/topic/github/" + repoFullName, payload);
+        } catch (Exception e) {
+            log.warn("Failed to broadcast GitHub event for {}: {}", repoFullName, e.getMessage());
+        }
+    }
 }

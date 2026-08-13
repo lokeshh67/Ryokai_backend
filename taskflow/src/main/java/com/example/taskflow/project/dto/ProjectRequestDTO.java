@@ -14,6 +14,7 @@ public class ProjectRequestDTO {
 
     private String description;
     private String color;
+    private String repoFullName;
     private Long organizationId;
     private Long teamId;
     private Long crewId;
@@ -32,6 +33,9 @@ public class ProjectRequestDTO {
 
     public String getColor() { return color; }
     public void setColor(String color) { this.color = color; }
+
+    public String getRepoFullName() { return repoFullName; }
+    public void setRepoFullName(String repoFullName) { this.repoFullName = repoFullName; }
 
     public Long getOrganizationId() { return organizationId; }
     public void setOrganizationId(Long organizationId) { this.organizationId = organizationId; }

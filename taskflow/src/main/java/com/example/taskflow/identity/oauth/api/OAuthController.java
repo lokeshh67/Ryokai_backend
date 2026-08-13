@@ -1,6 +1,9 @@
 package com.example.taskflow.identity.oauth.api;
 
 import com.example.taskflow.audit.application.SecurityAuditService;
+import com.example.taskflow.github.application.GithubConnectService;
+import com.example.taskflow.github.application.GithubException;
+import com.example.taskflow.github.application.GithubUserAccessService;
 import com.example.taskflow.identity.dto.JwtResponseDTO;
 import com.example.taskflow.identity.oauth.application.OAuthException;
 import com.example.taskflow.identity.oauth.application.OAuthProvider;
@@ -48,6 +51,8 @@ public class OAuthController {
     private final OAuthService oauthService;
     private final SecurityAuditService securityAuditService;
     private final ClientIpResolver clientIpResolver;
+    private final GithubConnectService githubConnectService;
+    private final GithubUserAccessService githubUserAccessService;
 
     @Value("${app.frontend-url:http://localhost:5173}")
     private String frontendUrl;
@@ -62,10 +67,14 @@ public class OAuthController {
     public OAuthController(
             OAuthService oauthService,
             SecurityAuditService securityAuditService,
-            ClientIpResolver clientIpResolver) {
+            ClientIpResolver clientIpResolver,
+            GithubConnectService githubConnectService,
+            GithubUserAccessService githubUserAccessService) {
         this.oauthService = oauthService;
         this.securityAuditService = securityAuditService;
         this.clientIpResolver = clientIpResolver;
+        this.githubConnectService = githubConnectService;
+        this.githubUserAccessService = githubUserAccessService;
     }
 
     /** Lets the frontend hide sign-in buttons for providers that are not configured. */
@@ -117,6 +126,11 @@ public class OAuthController {
 
         try {
             OAuthProvider p = parseProvider(provider);
+            // The GitHub connect flow routes through this (only) registered callback;
+            // connect states are disambiguated here before the login flow sees them.
+            if (p == OAuthProvider.GITHUB && githubConnectService.isPending(state)) {
+                return completeGithubConnect(code, state);
+            }
             JwtResponseDTO response = oauthService.complete(p, code, state, deviceInfo, ip);
             return redirectToFrontend(Map.of(
                     "access_token", response.accessToken(),
@@ -127,10 +141,36 @@ public class OAuthController {
             securityAuditService.record(
                     "OAUTH_LOGIN_FAILED", null, null, ip, deviceInfo, provider + ": " + e.getMessage(), false);
             log.warn("OAuth callback failed: provider={} reason={}", provider, e.getMessage());
-            return redirectToFrontend(Map.of("error", "authentication_failed"));
+            // Single-use state replayed/expired is the common GitHub failure — give the
+            // frontend a precise code so it can show a recovery screen instead of a dead end.
+            String msg = e.getMessage() == null ? "" : e.getMessage();
+            boolean stateIssue = msg.contains("state");
+            return redirectToFrontend(Map.of("error", stateIssue ? "oauth_state_expired" : "authentication_failed"));
         } catch (Exception e) {
             log.error("Unexpected OAuth callback failure for provider={}", provider, e);
             return redirectToFrontend(Map.of("error", "server_error"));
+        }
+    }
+
+    /** Completes a GitHub CONNECT callback (routed through the login callback URL). */
+    private ResponseEntity<Void> completeGithubConnect(String code, String state) {
+        try {
+            java.util.Map<String, Object> result = githubConnectService.completeConnect(code, state);
+            Object userId = result.get("userId");
+            if (userId instanceof Number n) {
+                githubUserAccessService.invalidate(n.longValue());
+            }
+            String query = "connected=1&login="
+                    + URLEncoder.encode(String.valueOf(result.get("githubLogin")), StandardCharsets.UTF_8);
+            return ResponseEntity.status(HttpStatus.FOUND)
+                    .location(URI.create(frontendUrl + "/app/github?" + query))
+                    .build();
+        } catch (GithubException e) {
+            String msg = e.getMessage() == null ? "unknown" : e.getMessage();
+            String query = "connected=0&error=" + URLEncoder.encode(msg, StandardCharsets.UTF_8);
+            return ResponseEntity.status(HttpStatus.FOUND)
+                    .location(URI.create(frontendUrl + "/app/github?" + query))
+                    .build();
         }
     }
 

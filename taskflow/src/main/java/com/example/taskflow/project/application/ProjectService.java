@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.example.taskflow.organization.core.domain.Organization;
 import com.example.taskflow.project.domain.Project;
+import com.example.taskflow.project.domain.ProjectRepositoryLink;
 import com.example.taskflow.project.domain.ProjectScope;
 import com.example.taskflow.crew.domain.Crew;
 import com.example.taskflow.team.domain.Team;
@@ -16,6 +17,9 @@ import com.example.taskflow.project.dto.ProjectRequestDTO;
 import com.example.taskflow.project.dto.ProjectResponseDTO;
 import com.example.taskflow.organization.core.infrastructure.persistence.OrganizationRepository;
 import com.example.taskflow.project.infrastructure.persistence.ProjectRepository;
+import com.example.taskflow.project.infrastructure.persistence.ProjectRepositoryLinkRepository;
+import com.example.taskflow.github.application.GithubUserAccessService;
+import com.example.taskflow.github.infrastructure.persistence.RepositoryConnectionRepository;
 import com.example.taskflow.task.infrastructure.persistence.TaskRepository;
 import com.example.taskflow.crew.infrastructure.persistence.CrewMemberRepository;
 import com.example.taskflow.team.infrastructure.persistence.TeamRepository;
@@ -28,6 +32,9 @@ import com.example.taskflow.security.authorization.engine.AuthorizationEngine;
 public class ProjectService {
 
     private final ProjectRepository projectRepository;
+    private final ProjectRepositoryLinkRepository projectRepositoryLinkRepository;
+    private final RepositoryConnectionRepository repositoryConnectionRepository;
+    private final GithubUserAccessService githubUserAccessService;
     private final TaskRepository taskRepository;
     private final OrganizationRepository organizationRepository;
     private final TeamRepository teamRepository;
@@ -40,6 +47,9 @@ public class ProjectService {
     private final com.example.taskflow.user.infrastructure.persistence.UserRepository userRepository;
 
     public ProjectService(ProjectRepository projectRepository,
+                          ProjectRepositoryLinkRepository projectRepositoryLinkRepository,
+                          RepositoryConnectionRepository repositoryConnectionRepository,
+                          GithubUserAccessService githubUserAccessService,
                           TaskRepository taskRepository,
                           OrganizationRepository organizationRepository,
                           TeamRepository teamRepository,
@@ -51,6 +61,9 @@ public class ProjectService {
                           com.example.taskflow.crew.infrastructure.persistence.CrewRepository crewRepository,
                           com.example.taskflow.user.infrastructure.persistence.UserRepository userRepository) {
         this.projectRepository = projectRepository;
+        this.projectRepositoryLinkRepository = projectRepositoryLinkRepository;
+        this.githubUserAccessService = githubUserAccessService;
+        this.repositoryConnectionRepository = repositoryConnectionRepository;
         this.taskRepository = taskRepository;
         this.organizationRepository = organizationRepository;
         this.teamRepository = teamRepository;
@@ -213,6 +226,9 @@ public class ProjectService {
         }
 
         project = projectRepository.save(project);
+        if (dto.getRepoFullName() != null && !dto.getRepoFullName().isBlank()) {
+            linkGithubRepo(project.getId(), dto.getRepoFullName().trim(), currentUser);
+        }
         return toResponseDTO(project);
     }
 
@@ -267,6 +283,48 @@ public class ProjectService {
         }
 
         project = projectRepository.save(project);
+        return toResponseDTO(project);
+    }
+
+    /**
+     * Links a connected GitHub repository to a project (idempotent). The repo must
+     * already exist in the GitHub mirror (repository_connections) or the link is
+     * rejected — no foreign mirror state is ever invented.
+     */
+    @Transactional
+    public ProjectResponseDTO linkGithubRepo(Long projectId, String repoFullName, User currentUser) {
+        Project project = projectRepository.findById(projectId)
+                .orElseThrow(() -> new RuntimeException("Project not found"));
+        if (repoFullName == null || repoFullName.isBlank()) {
+            throw new IllegalArgumentException("repoFullName is required to link a GitHub repository");
+        }
+        String fullName = repoFullName.trim();
+        if (repositoryConnectionRepository.findByFullName(fullName).isEmpty()) {
+            throw new IllegalArgumentException("GitHub repository not connected: " + fullName);
+        }
+        // Linear model: a repo can only be linked by a user whose own GitHub
+        // identity can access it — never another user's repository.
+        if (!githubUserAccessService.canAccess(currentUser, fullName)) {
+            throw new IllegalArgumentException("Your GitHub account does not have access to: " + fullName);
+        }
+        if (!projectRepositoryLinkRepository.existsByProjectIdAndRepoFullName(projectId, fullName)) {
+            ProjectRepositoryLink link = new ProjectRepositoryLink();
+            link.setProject(project);
+            link.setRepoFullName(fullName);
+            projectRepositoryLinkRepository.save(link);
+        }
+        return toResponseDTO(project);
+    }
+
+    /** Removes a project's link to a GitHub repository (idempotent; mirror data untouched). */
+    @Transactional
+    public ProjectResponseDTO unlinkGithubRepo(Long projectId, String repoFullName, User currentUser) {
+        Project project = projectRepository.findById(projectId)
+                .orElseThrow(() -> new RuntimeException("Project not found"));
+        if (repoFullName == null || repoFullName.isBlank()) {
+            throw new IllegalArgumentException("repoFullName is required to unlink a GitHub repository");
+        }
+        projectRepositoryLinkRepository.deleteByProjectIdAndRepoFullName(projectId, repoFullName.trim());
         return toResponseDTO(project);
     }
 
@@ -403,6 +461,12 @@ public class ProjectService {
         } else {
             dto.setSharedCrewIds(new java.util.ArrayList<>());
         }
+        
+        dto.setLinkedGithubRepos(projectRepositoryLinkRepository
+                .findByProjectIdOrderByLinkedAtAsc(p.getId())
+                .stream()
+                .map(ProjectRepositoryLink::getRepoFullName)
+                .collect(Collectors.toList()));
         
         dto.setCreatedAt(p.getCreatedAt());
         dto.setUpdatedAt(p.getUpdatedAt());

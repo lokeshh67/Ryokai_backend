@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.example.taskflow.user.domain.User;
 import com.example.taskflow.project.dto.ProjectRequestDTO;
 import com.example.taskflow.project.dto.ProjectResponseDTO;
+import com.example.taskflow.project.dto.LinkGithubRepoRequest;
 import com.example.taskflow.project.application.ProjectService;
 import com.example.taskflow.user.application.UserService;
 
@@ -61,6 +62,43 @@ public class ProjectController {
         User currentUser = userService.getCurrentUser(userDetails.getUsername());
         ProjectResponseDTO project = projectService.createProject(request, currentUser);
         return ResponseEntity.status(HttpStatus.CREATED).body(project);
+    }
+
+    /** Creates a project from a connected GitHub repository (repoFullName required). */
+    @PostMapping("/from-github")
+    @PreAuthorize("hasPermission(#request, 'PROJECT_CREATE')")
+    public ResponseEntity<ProjectResponseDTO> createProjectFromGithub(
+            @Valid @RequestBody ProjectRequestDTO request,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        if (request.getRepoFullName() == null || request.getRepoFullName().isBlank()) {
+            throw new IllegalArgumentException("repoFullName is required to create a project from a GitHub repository");
+        }
+        User currentUser = userService.getCurrentUser(userDetails.getUsername());
+        ProjectResponseDTO project = projectService.createProject(request, currentUser);
+        return ResponseEntity.status(HttpStatus.CREATED).body(project);
+    }
+
+    /** Links a connected GitHub repository to the project (idempotent). */
+    @PutMapping("/{projectId}/github-repos")
+    @PreAuthorize("hasPermission(#projectId, 'Project', 'PROJECT_UPDATE')")
+    public ResponseEntity<ProjectResponseDTO> linkGithubRepo(
+            @PathVariable Long projectId,
+            @RequestBody LinkGithubRepoRequest request,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        User currentUser = userService.getCurrentUser(userDetails.getUsername());
+        return ResponseEntity.ok(projectService.linkGithubRepo(projectId, request.getRepoFullName(), currentUser));
+    }
+
+    /** Unlinks a GitHub repository from the project (idempotent). */
+    @DeleteMapping("/{projectId}/github-repos/{owner}/{repo}")
+    @PreAuthorize("hasPermission(#projectId, 'Project', 'PROJECT_UPDATE')")
+    public ResponseEntity<ProjectResponseDTO> unlinkGithubRepo(
+            @PathVariable Long projectId,
+            @PathVariable String owner,
+            @PathVariable String repo,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        User currentUser = userService.getCurrentUser(userDetails.getUsername());
+        return ResponseEntity.ok(projectService.unlinkGithubRepo(projectId, owner + "/" + repo, currentUser));
     }
 
     @PutMapping("/{projectId}")

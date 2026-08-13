@@ -1,0 +1,309 @@
+package com.example.taskflow.github.application;
+
+import com.example.taskflow.github.domain.GithubCommit;
+import com.example.taskflow.github.domain.GithubInstallation;
+import com.example.taskflow.github.domain.GithubPullRequest;
+import com.example.taskflow.github.domain.RepositoryConnection;
+import com.example.taskflow.github.infrastructure.persistence.GithubCommitRepository;
+import com.example.taskflow.github.infrastructure.persistence.GithubInstallationRepository;
+import com.example.taskflow.github.infrastructure.persistence.GithubPullRequestRepository;
+import com.example.taskflow.github.infrastructure.persistence.RepositoryConnectionRepository;
+import com.example.taskflow.integration.websocket.RealtimeBroadcaster;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Keeps the local PR/commit mirror in sync with GitHub. Two entry points:
+ *
+ * <ul>
+ *   <li>webhooks (push / pull_request / installation) â€” incremental, near-real-time;</li>
+ *   <li>manual sync (installation repositories, per-repo PR/commit refresh) â€” backfill.</li>
+ * </ul>
+ *
+ * <p>After every meaningful change a STOMP broadcast is sent to
+ * {@code /topic/github/{owner}/{repo}}, which the frontend consumes for live updates.
+ */
+@Service
+public class GithubSyncService {
+
+    private static final Logger log = LoggerFactory.getLogger(GithubSyncService.class);
+
+    private final GithubInstallationRepository installationRepository;
+    private final RepositoryConnectionRepository repositoryRepository;
+    private final GithubPullRequestRepository pullRequestRepository;
+    private final GithubCommitRepository commitRepository;
+    private final GithubClient githubClient;
+    private final RealtimeBroadcaster realtimeBroadcaster;
+
+    public GithubSyncService(
+            GithubInstallationRepository installationRepository,
+            RepositoryConnectionRepository repositoryRepository,
+            GithubPullRequestRepository pullRequestRepository,
+            GithubCommitRepository commitRepository,
+            GithubClient githubClient,
+            RealtimeBroadcaster realtimeBroadcaster) {
+        this.installationRepository = installationRepository;
+        this.repositoryRepository = repositoryRepository;
+        this.pullRequestRepository = pullRequestRepository;
+        this.commitRepository = commitRepository;
+        this.githubClient = githubClient;
+        this.realtimeBroadcaster = realtimeBroadcaster;
+    }
+
+    // ------------------------------------------------------------------
+    @Transactional
+    public List<GithubInstallation> discoverAndSyncInstallations() {
+        try {
+            List<Map<String, Object>> appInstallations = githubClient.listAppInstallations();
+            // Upsert live installations first so dead ones can be re-mapped to a
+            // same-account replacement (reinstall case) instead of losing data.
+            for (Map<String, Object> payload : appInstallations) {
+                upsertInstallation(payload);
+            }
+            Set<Long> liveIds = appInstallations.stream()
+                    .map(p -> {
+                        Object id = p.get("id");
+                        return id instanceof Number n ? n.longValue() : Long.parseLong(String.valueOf(id));
+                    })
+                    .collect(java.util.stream.Collectors.toSet());
+            // Prune local installations GitHub no longer has (app uninstalled). The
+            // app-level installation list is authoritative; stale rows would keep
+            // pointing at dead installations and 404 on every token mint.
+            for (GithubInstallation local : installationRepository.findAll()) {
+                if (liveIds.contains(local.getInstallationId())) {
+                    continue;
+                }
+                GithubInstallation replacement = installationRepository.findAll().stream()
+                        .filter(alt -> liveIds.contains(alt.getInstallationId()))
+                        .filter(alt -> alt.getAccountId() != null && alt.getAccountId().equals(local.getAccountId())
+                                || alt.getAccountLogin() != null
+                                        && alt.getAccountLogin().equalsIgnoreCase(local.getAccountLogin()))
+                        .findFirst()
+                        .orElse(null);
+                if (replacement != null) {
+                    for (RepositoryConnection conn : repositoryRepository.findByInstallation(local)) {
+                        conn.setInstallation(replacement);
+                        repositoryRepository.save(conn);
+                    }
+                    log.info("Re-mapped connections from dead installation {} to live {} (same account)",
+                            local.getInstallationId(), replacement.getInstallationId());
+                } else {
+                    for (RepositoryConnection conn : repositoryRepository.findByInstallation(local)) {
+                        repositoryRepository.delete(conn);
+                    }
+                }
+                installationRepository.delete(local);
+                log.info("Pruned stale installation {} ({}), not present on GitHub anymore",
+                        local.getInstallationId(), local.getAccountLogin());
+            }
+        } catch (Exception e) {
+            log.warn("Failed to auto-discover GitHub App installations: {}", e.getMessage());
+        }
+        return installationRepository.findAll();
+    }
+
+    @Transactional
+    public void upsertInstallation(Map<String, Object> installationPayload) {
+        GithubInstallation installation =
+                GithubMappings.installationFromPayload(installationPayload);
+        GithubInstallation existing =
+                installationRepository.findByInstallationId(installation.getInstallationId())
+                        .orElse(null);
+        if (existing == null) {
+            installationRepository.save(installation);
+            existing = installation;
+        } else {
+            existing.setAccountType(installation.getAccountType());
+            existing.setAccountLogin(installation.getAccountLogin());
+            existing.setAccountId(installation.getAccountId());
+            installationRepository.save(existing);
+        }
+        syncInstallationRepositories(existing);
+    }
+
+    @Transactional
+    public void removeInstallation(Long installationId) {
+        installationRepository.findByInstallationId(installationId).ifPresent(installationRepository::delete);
+        log.info("Removed GitHub installation {}", installationId);
+    }
+
+    @Transactional
+    public void syncInstallationRepositories(GithubInstallation installation) {
+        List<Map<String, Object>> repos = githubClient.listInstallationRepositories(installation.getInstallationId());
+        for (Map<String, Object> repo : repos) {
+            RepositoryConnection connection =
+                    GithubMappings.repoFromPayload(repo, installation);
+            repositoryRepository.findByFullName(connection.getFullName())
+                    .ifPresentOrElse(
+                            existing -> {
+                                existing.setOwner(connection.getOwner());
+                                existing.setName(connection.getName());
+                                existing.setPrivateRepo(connection.isPrivateRepo());
+                                existing.setDefaultBranch(connection.getDefaultBranch());
+                                existing.setPermissionsJson(connection.getPermissionsJson());
+                                existing.setSyncedAt(java.time.LocalDateTime.now());
+                                repositoryRepository.save(existing);
+                            },
+                            () -> repositoryRepository.save(connection));
+        }
+        // Remove repo connections the installation no longer grants access to.
+        // Safety: only prune when the live list is non-empty â€” an empty or failed
+        // response must never wipe the mirror (2026-08-13: wiped 29 repos when
+        // GitHub returned a single repo).
+        if (!repos.isEmpty()) {
+            List<String> liveNames = repos.stream()
+                    .map(r -> String.valueOf(r.get("full_name")))
+                    .toList();
+            for (RepositoryConnection existing : repositoryRepository.findByInstallation(installation)) {
+                if (!liveNames.contains(existing.getFullName())) {
+                    repositoryRepository.delete(existing);
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Pull requests & commits
+    // ------------------------------------------------------------------
+
+    @Transactional
+    public void upsertPullRequest(Map<String, Object> prPayload, String repoFullName) {
+        Integer number = prPayload.get("number") instanceof Number n ? n.intValue()
+                : Integer.parseInt(String.valueOf(prPayload.get("number")));
+        GithubPullRequest pr = pullRequestRepository
+                .findByRepoFullNameAndPrNumber(repoFullName, number)
+                .orElseGet(GithubPullRequest::new);
+        GithubMappings.applyPullRequestPayload(pr, prPayload, repoFullName);
+        pullRequestRepository.save(pr);
+        broadcast(repoFullName, "pull_request", pr.getPrNumber(), pr.getState());
+    }
+
+    @Transactional
+    public void upsertCommits(List<Map<String, Object>> commitPayloads, String repoFullName, String branch) {
+        if (commitPayloads == null || commitPayloads.isEmpty()) {
+            return;
+        }
+        int saved = 0;
+        for (Map<String, Object> payload : commitPayloads) {
+            GithubCommit commit = commitRepository
+                    .findByRepoFullNameAndSha(repoFullName, String.valueOf(payload.get("sha")))
+                    .orElseGet(GithubCommit::new);
+            GithubMappings.applyCommitPayload(commit, payload, repoFullName, branch);
+            commitRepository.save(commit);
+            saved++;
+        }
+        broadcast(repoFullName, "commits", saved, branch);
+    }
+
+    // ------------------------------------------------------------------
+    // Live backfill (manual refresh)
+    // ------------------------------------------------------------------
+
+    /** Pulls all repos + latest PRs/commits for one installation from the GitHub API. */
+    @Transactional
+    public SyncResult syncInstallation(Long installationId) {
+        GithubInstallation installation = installationRepository
+                .findByInstallationId(installationId)
+                .orElseThrow(() -> new GithubException("Installation not found: " + installationId));
+
+        try {
+            syncInstallationRepositories(installation);
+        } catch (GithubException e) {
+            if (!isNotInstalled(e)) {
+                throw e;
+            }
+            // Installation died (app reinstalled) â€” reconcile and retry once.
+            discoverAndSyncInstallations();
+            installation = installationRepository.findByInstallationId(installationId)
+                    .orElseThrow(() -> new GithubException("Installation not found: " + installationId));
+            syncInstallationRepositories(installation);
+        }
+
+        int prs = 0;
+        int commits = 0;
+        for (RepositoryConnection repo : repositoryRepository.findByInstallation(installation)) {
+            prs += syncPullRequests(repo.getFullName());
+            commits += syncCommits(repo.getFullName());
+        }
+        return new SyncResult(repoCount(repositoryRepository.findByInstallation(installation)), prs, commits);
+    }
+
+    public record SyncResult(int repositories, int pullRequests, int commits) {}
+
+    /** Refreshes one repo's PRs. Takes a full name so the entity is re-fetched inside the
+     * transaction Ã¢â‚¬â€ a caller-supplied (detached) entity would fail on its lazy installation proxy. */
+    @Transactional
+    public int syncPullRequests(String repoFullName) {
+        return withLiveRepo(repoFullName, repo -> {
+            List<Map<String, Object>> pulls = githubClient.listPullRequests(
+                    repo.getInstallation().getInstallationId(), repo.getOwner(), repo.getName());
+            for (Map<String, Object> pull : pulls) {
+                upsertPullRequest(pull, repo.getFullName());
+            }
+            return pulls.size();
+        });
+    }
+
+    @Transactional
+    public int syncCommits(String repoFullName) {
+        return withLiveRepo(repoFullName, repo -> {
+            List<Map<String, Object>> commits = githubClient.listCommits(
+                    repo.getInstallation().getInstallationId(), repo.getOwner(), repo.getName(), null);
+            upsertCommits(commits, repo.getFullName(), null);
+            return commits.size();
+        });
+    }
+
+    @Transactional
+    public int syncSinglePullRequest(String repoFullName, int number) {
+        return withLiveRepo(repoFullName, repo -> {
+            Map<String, Object> pull = githubClient.getPullRequest(
+                    repo.getInstallation().getInstallationId(), repo.getOwner(), repo.getName(), number);
+            upsertPullRequest(pull, repo.getFullName());
+            return 1;
+        });
+    }
+
+    /** Runs a repo-sync action, retrying once after installation reconciliation when
+     * GitHub reports the installation gone (404 on token mint â€” e.g. app reinstall). */
+    private int withLiveRepo(String repoFullName, Function<RepositoryConnection, Integer> action) {
+        RepositoryConnection repo = repositoryRepository.findByFullName(repoFullName)
+                .orElseThrow(() -> new GithubException("Repository not connected: " + repoFullName));
+        try {
+            return action.apply(repo);
+        } catch (GithubException e) {
+            if (!isNotInstalled(e)) {
+                throw e;
+            }
+            discoverAndSyncInstallations();
+            RepositoryConnection fresh = repositoryRepository.findByFullName(repoFullName)
+                    .orElseThrow(() -> new GithubException("Repository not connected: " + repoFullName));
+            return action.apply(fresh);
+        }
+    }
+
+    private boolean isNotInstalled(GithubException e) {
+        return e.getMessage() != null && e.getMessage().contains("not installed");
+    }
+
+    // ------------------------------------------------------------------
+
+    private int repoCount(List<RepositoryConnection> repos) {
+        return repos.size();
+    }
+
+    private void broadcast(String repoFullName, String type, Object detail, Object state) {
+        try {
+            realtimeBroadcaster.broadcastGithubEvent(repoFullName, Map.of(
+                    "type", type, "detail", detail, "state", state, "at", java.time.Instant.now().toString()));
+        } catch (Exception e) {
+            log.warn("GitHub realtime broadcast failed for {}: {}", repoFullName, e.getMessage());
+        }
+    }
+}

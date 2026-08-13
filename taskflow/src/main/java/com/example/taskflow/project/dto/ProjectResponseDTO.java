@@ -32,6 +32,7 @@ public class ProjectResponseDTO {
     private long tasksCompleted;
     private int progress;
     private List<Long> sharedCrewIds;
+    private List<String> linkedGithubRepos;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

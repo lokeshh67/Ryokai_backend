@@ -1,0 +1,306 @@
+package com.example.taskflow.github.api;
+
+import com.example.taskflow.github.application.GithubClient;
+import com.example.taskflow.github.application.GithubConnectService;
+import com.example.taskflow.github.application.GithubException;
+import com.example.taskflow.github.application.GithubProperties;
+import com.example.taskflow.github.application.GithubSyncService;
+import com.example.taskflow.github.application.GithubUserAccessService;
+import com.example.taskflow.github.domain.GithubCommit;
+import com.example.taskflow.github.domain.GithubInstallation;
+import com.example.taskflow.github.domain.GithubPullRequest;
+import com.example.taskflow.github.domain.GithubUserConnection;
+import com.example.taskflow.github.domain.RepositoryConnection;
+import com.example.taskflow.github.dto.CommitDTO;
+import com.example.taskflow.github.dto.CommitListDTO;
+import com.example.taskflow.github.dto.GithubConfigDTO;
+import com.example.taskflow.github.dto.InstallationDTO;
+import com.example.taskflow.github.dto.PullRequestDTO;
+import com.example.taskflow.github.dto.PullRequestListDTO;
+import com.example.taskflow.github.dto.RepoDTO;
+import com.example.taskflow.github.dto.RepoListDTO;
+import com.example.taskflow.github.dto.SyncResultDTO;
+import com.example.taskflow.github.infrastructure.persistence.GithubCommitRepository;
+import com.example.taskflow.github.infrastructure.persistence.GithubInstallationRepository;
+import com.example.taskflow.github.infrastructure.persistence.GithubPullRequestRepository;
+import com.example.taskflow.github.infrastructure.persistence.RepositoryConnectionRepository;
+import com.example.taskflow.user.application.UserService;
+import com.example.taskflow.user.domain.User;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * Authenticated GitHub App API consumed by the frontend. All endpoints require the
+ * usual JWT (Spring Security {@code anyRequest().authenticated()}).
+ *
+ * <p><b>Per-user scoping (Linear model):</b> the GitHub App installation is
+ * workspace-wide, but every surface (repos / PRs / commits / links) is gated by the
+ * current user's personal GitHub connection — a user only ever sees repositories
+ * their own GitHub identity can access. Users with no connection get an empty,
+ * "connect your GitHub account" state instead of another user's data.
+ */
+@RestController
+@RequestMapping("/api/v1/github")
+public class GithubIntegrationController {
+
+    private final GithubProperties properties;
+    private final GithubInstallationRepository installationRepository;
+    private final RepositoryConnectionRepository repositoryRepository;
+    private final GithubPullRequestRepository pullRequestRepository;
+    private final GithubCommitRepository commitRepository;
+    private final GithubSyncService syncService;
+    private final GithubConnectService connectService;
+    private final GithubUserAccessService accessService;
+    private final UserService userService;
+
+    @Value("${app.frontend-url:http://localhost:5173}")
+    private String frontendUrl;
+
+    public GithubIntegrationController(
+            GithubProperties properties,
+            GithubInstallationRepository installationRepository,
+            RepositoryConnectionRepository repositoryRepository,
+            GithubPullRequestRepository pullRequestRepository,
+            GithubCommitRepository commitRepository,
+            GithubSyncService syncService,
+            GithubConnectService connectService,
+            GithubUserAccessService accessService,
+            UserService userService) {
+        this.properties = properties;
+        this.installationRepository = installationRepository;
+        this.repositoryRepository = repositoryRepository;
+        this.pullRequestRepository = pullRequestRepository;
+        this.commitRepository = commitRepository;
+        this.syncService = syncService;
+        this.connectService = connectService;
+        this.accessService = accessService;
+        this.userService = userService;
+    }
+
+    private User currentUser(UserDetails userDetails) {
+        return userService.getCurrentUser(userDetails.getUsername());
+    }
+
+    @GetMapping("/config")
+    public GithubConfigDTO config(@AuthenticationPrincipal UserDetails userDetails) {
+        if (!properties.isAppConfigured()) {
+            return GithubConfigDTO.unconfigured();
+        }
+        String installUrl = properties.slug() != null && !properties.slug().isBlank()
+                ? "https://github.com/apps/" + properties.slug() + "/installations/new"
+                : "https://github.com/settings/installations";
+        GithubUserConnection connection = accessService.connectionFor(currentUser(userDetails)).orElse(null);
+        return new GithubConfigDTO(true, installUrl, connection != null, connection != null ? connection.getGithubLogin() : null);
+    }
+
+    /** Starts the per-user "Connect your GitHub account" OAuth flow. */
+    @PostMapping("/connect")
+    public Map<String, String> connect(@AuthenticationPrincipal UserDetails userDetails) {
+        User user = currentUser(userDetails);
+        return Map.of("connectUrl", connectService.startConnect(user.getId()));
+    }
+
+    /**
+     * GitHub OAuth callback (public — the browser lands here after approving).
+     * Validates the state bound to the Ryokai user, exchanges the code, stores the
+     * connection and redirects back to the frontend.
+     */
+    @GetMapping("/oauth/callback")
+    public ResponseEntity<Void> oauthCallback(
+            @RequestParam(value = "code", required = false) String code,
+            @RequestParam(value = "state", required = false) String state,
+            @RequestParam(value = "error", required = false) String error) {
+        if (error != null || code == null || code.isBlank()) {
+            return redirectFrontend("connected=0&error=" + (error != null ? error : "missing_code"));
+        }
+        try {
+            Map<String, Object> result = connectService.completeConnect(code, state);
+            accessService.invalidate((Long) result.get("userId"));
+            return redirectFrontend("connected=1&login=" + result.get("githubLogin"));
+        } catch (GithubException e) {
+            return redirectFrontend("connected=0&error=" + e.getMessage());
+        }
+    }
+
+    private ResponseEntity<Void> redirectFrontend(String query) {
+        return ResponseEntity.status(302)
+                .header("Location", frontendUrl + "/app/github?" + query)
+                .build();
+    }
+
+    @GetMapping("/installations")
+    public List<InstallationDTO> installations() {
+        // Always reconcile against GitHub: prunes dead installations, re-maps
+        // connections to a same-account reinstall, and picks up new installs.
+        List<GithubInstallation> list = properties.isAppConfigured()
+                ? syncService.discoverAndSyncInstallations()
+                : installationRepository.findAll();
+        return list.stream()
+                .map(i -> new InstallationDTO(
+                        i.getInstallationId(),
+                        i.getAccountType(),
+                        i.getAccountLogin(),
+                        repositoryRepository.findByInstallation(i).size()))
+                .toList();
+    }
+
+    @PostMapping("/installations/{installationId}/sync")
+    public SyncResultDTO syncInstallation(@PathVariable Long installationId) {
+        GithubSyncService.SyncResult result = syncService.syncInstallation(installationId);
+        return new SyncResultDTO(result.repositories(), result.pullRequests(), result.commits());
+    }
+
+    /**
+     * Repos the CURRENT user can access (workspace mirror ∩ user's GitHub access).
+     * A user with no GitHub connection gets {@code connected=false} and an empty list.
+     */
+    @GetMapping("/repos")
+    public RepoListDTO repos(@AuthenticationPrincipal UserDetails userDetails) {
+        User user = currentUser(userDetails);
+        if (accessService.connectionFor(user).isEmpty()) {
+            return RepoListDTO.notConnected();
+        }
+        Set<String> accessible = accessService.accessibleRepos(user);
+
+        List<RepositoryConnection> connections = repositoryRepository.findAllByOrderByFullNameAsc();
+        if (connections.isEmpty() && properties.isAppConfigured()) {
+            syncService.discoverAndSyncInstallations();
+            connections = repositoryRepository.findAllByOrderByFullNameAsc();
+        }
+        List<RepoDTO> repos = connections.stream()
+                .filter(r -> accessible.contains(r.getFullName().toLowerCase()))
+                .map(r -> new RepoDTO(
+                        r.getFullName(),
+                        r.isPrivateRepo(),
+                        r.getDefaultBranch(),
+                        r.getPermissionsJson(),
+                        pullRequestRepository.countByRepoFullNameAndState(r.getFullName(), "open"),
+                        pullRequestRepository.countByRepoFullNameAndMergedAtIsNotNull(r.getFullName())))
+                .collect(Collectors.toList());
+        return new RepoListDTO(true, repos);
+    }
+
+    @GetMapping("/repos/{owner}/{repo}/pulls")
+    public PullRequestListDTO pulls(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable String owner,
+            @PathVariable String repo,
+            @RequestParam(value = "state", required = false) String state,
+            @RequestParam(value = "refresh", defaultValue = "false") boolean refresh) {
+        String fullName = owner + "/" + repo;
+        requireRepoAccess(userDetails, fullName);
+        if (refresh) {
+            syncService.syncPullRequests(fullName);
+        }
+        List<GithubPullRequest> prs = state != null && !state.isBlank()
+                ? pullRequestRepository.findByRepoFullNameAndStateOrderByUpdatedAtDesc(fullName, state)
+                : pullRequestRepository.findByRepoFullNameOrderByUpdatedAtDesc(fullName);
+        return new PullRequestListDTO(fullName, prs.stream().map(this::toDto).toList());
+    }
+
+    @GetMapping("/repos/{owner}/{repo}/commits")
+    public CommitListDTO commits(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable String owner,
+            @PathVariable String repo,
+            @RequestParam(value = "branch", required = false) String branch,
+            @RequestParam(value = "refresh", defaultValue = "false") boolean refresh) {
+        String fullName = owner + "/" + repo;
+        requireRepoAccess(userDetails, fullName);
+        if (refresh) {
+            syncService.syncCommits(fullName);
+        }
+        List<GithubCommit> commits = branch != null && !branch.isBlank()
+                ? commitRepository.findByRepoFullNameAndBranchOrderByCommittedAtDesc(fullName, branch)
+                : commitRepository.findByRepoFullNameOrderByCommittedAtDesc(fullName);
+        return new CommitListDTO(fullName, commits.stream().map(this::toDto).toList());
+    }
+
+    @PostMapping("/repos/{owner}/{repo}/pulls/{number}/refresh")
+    public PullRequestDTO refreshPullRequest(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable String owner,
+            @PathVariable String repo,
+            @PathVariable int number) {
+        String fullName = owner + "/" + repo;
+        requireRepoAccess(userDetails, fullName);
+        syncService.syncSinglePullRequest(fullName, number);
+        return pullRequestRepository
+                .findByRepoFullNameAndPrNumber(fullName, number)
+                .map(this::toDto)
+                .orElseThrow(() -> new GithubException("Pull request not found"));
+    }
+
+    /**
+     * Every per-repo surface requires (1) the workspace mirror to know the repo and
+     * (2) the CURRENT user's GitHub identity to have access to it. Users with no
+     * connection get a "connect your GitHub account" error — never another user's data.
+     */
+    private void requireRepoAccess(UserDetails userDetails, String fullName) {
+        User user = currentUser(userDetails);
+        if (accessService.connectionFor(user).isEmpty()) {
+            throw new GithubException("Connect your GitHub account to view repositories");
+        }
+        if (repositoryRepository.findByFullName(fullName).isEmpty()) {
+            throw new GithubException("Repository not connected: " + fullName);
+        }
+        if (!accessService.canAccess(user, fullName)) {
+            throw new GithubException("You don't have access to this repository: " + fullName);
+        }
+    }
+
+    @org.springframework.web.bind.annotation.ExceptionHandler(GithubException.class)
+    public ResponseEntity<java.util.Map<String, String>> handleException(GithubException e) {
+        if (e.getStatus() == 401) {
+            // Connection revoked on GitHub — the connection row is already deleted;
+            // tell the frontend to re-prompt for authorization (Connect CTA).
+            return ResponseEntity.status(401).body(java.util.Map.of(
+                    "error", "github_reconnect_required",
+                    "message", "Your GitHub connection was revoked - connect your GitHub account again"));
+        }
+        return ResponseEntity.badRequest()
+                .body(java.util.Map.of("error", "github_error", "message", e.getMessage()));
+    }
+
+    private PullRequestDTO toDto(GithubPullRequest pr) {
+        return new PullRequestDTO(
+                pr.getPrNumber(),
+                pr.getTitle(),
+                pr.getState(),
+                pr.isDraft(),
+                pr.getAuthorLogin(),
+                pr.getHtmlUrl(),
+                pr.getHeadSha(),
+                pr.getBaseBranch(),
+                pr.getAdditions(),
+                pr.getDeletions(),
+                pr.getChangedFiles(),
+                pr.getCreatedAt() != null ? pr.getCreatedAt().toString() : null,
+                pr.getUpdatedAt() != null ? pr.getUpdatedAt().toString() : null,
+                pr.getMergedAt() != null ? pr.getMergedAt().toString() : null);
+    }
+
+    private CommitDTO toDto(GithubCommit c) {
+        return new CommitDTO(
+                c.getSha(),
+                c.getMessage(),
+                c.getAuthorName(),
+                c.getAuthorLogin(),
+                c.getAvatarUrl(),
+                c.getHtmlUrl(),
+                c.getBranch(),
+                c.getCommittedAt() != null ? c.getCommittedAt().toString() : null);
+    }
+}
