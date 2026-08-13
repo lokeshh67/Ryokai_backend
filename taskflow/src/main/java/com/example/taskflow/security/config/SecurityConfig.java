@@ -56,7 +56,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/v1/auth/login", "/api/v1/auth/register", "/api/v1/session/refresh",
                                 "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password", "/api/v1/session/verify-email",
-                                "/api/v1/session/resend-verification")
+                                "/api/v1/session/resend-verification", "/api/v1/auth/oauth2/**")
                         .permitAll()
                         .requestMatchers("/ws/**", "/ws").permitAll()
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html").permitAll()

@@ -31,7 +31,7 @@ build/
 
 ### VS Code ###
 .vscode/
-application-dev.yml
+src/main/resources/application.yml
+src/main/resources/application-dev.yml
 # Local environment overrides (never commit real credentials)
-src/main/resources/.env
 **/.env

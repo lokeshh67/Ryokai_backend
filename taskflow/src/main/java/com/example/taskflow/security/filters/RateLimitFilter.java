@@ -52,7 +52,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
 
         String uri = request.getRequestURI();
-        if (uri.startsWith("/api/v1/auth/")) {
+        // OAuth2 paths are excluded: provider redirects arrive at /callback from the provider's
+        // servers (shared IPs), and /config is a lightweight probe. OAuthController applies its
+        // own per-IP bucket on the callback endpoint.
+        if (uri.startsWith("/api/v1/auth/") && !uri.startsWith("/api/v1/auth/oauth2/")) {
             String ip = clientIpResolver.extractClientIp(request);
 
             Bucket bucket;
