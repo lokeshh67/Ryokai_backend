@@ -68,7 +68,7 @@ public class GithubClient {
                 throw new GithubException(
                         "The GitHub App is not installed on your GitHub account - reinstall it from the hub");
             }
-            throw new GithubException(githubErrorMessage(e), e.getStatusCode().value());
+            throw appJwtFailure(e);
         }
 
         String token = body != null ? (String) body.get("token") : null;
@@ -132,8 +132,26 @@ public class GithubClient {
                     .body(new ParameterizedTypeReference<>() {});
             return list != null ? list : List.of();
         } catch (RestClientResponseException e) {
-            throw new GithubException(githubErrorMessage(e), e.getStatusCode().value());
+            throw appJwtFailure(e);
         }
+    }
+
+    /**
+     * Wraps a failure of an app-JWT authenticated call (minting installation tokens,
+     * listing installations). GitHub answers 401 with "A JSON web token could not be
+     * decoded" when the app credentials don't match - a backend configuration issue,
+     * NOT a revoked user OAuth grant. Tag it distinctly so the UI explains how to fix
+     * it instead of routing the user into the OAuth connect loop.
+     */
+    private GithubException appJwtFailure(RestClientResponseException e) {
+        String raw = githubErrorMessage(e);
+        if (raw.toLowerCase().contains("json web token") || raw.toLowerCase().contains("jwt")) {
+            return new GithubException(
+                    "GitHub App credentials are invalid - check GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY "
+                            + "in the backend configuration (they must belong to the same app)",
+                    401, "github_app_config_invalid");
+        }
+        return new GithubException(raw, e.getStatusCode().value());
     }
 
     /** Repositories the installation can access â€” full paginated walk (per_page=100). */

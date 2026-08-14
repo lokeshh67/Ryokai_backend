@@ -117,14 +117,15 @@ public class GithubSyncService {
                         .orElse(null);
         if (existing == null) {
             installationRepository.save(installation);
-            existing = installation;
         } else {
             existing.setAccountType(installation.getAccountType());
             existing.setAccountLogin(installation.getAccountLogin());
             existing.setAccountId(installation.getAccountId());
             installationRepository.save(existing);
         }
-        syncInstallationRepositories(existing);
+        // Deliberately NO repository walk here: discovery must stay cheap (it runs on
+        // every /installations fetch and window-focus refetch). Repos are mirrored in
+        // the explicit sync paths (syncInstallation / syncInstallationRepositories).
     }
 
     @Transactional

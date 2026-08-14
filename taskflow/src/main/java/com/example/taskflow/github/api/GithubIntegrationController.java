@@ -55,6 +55,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/github")
 public class GithubIntegrationController {
 
+    private static final org.slf4j.Logger log =
+            org.slf4j.LoggerFactory.getLogger(GithubIntegrationController.class);
+
     private final GithubProperties properties;
     private final GithubInstallationRepository installationRepository;
     private final RepositoryConnectionRepository repositoryRepository;
@@ -163,6 +166,38 @@ public class GithubIntegrationController {
     }
 
     /**
+     * Backfills the mirror for every installation (repos + PRs + commits) in one
+     * call. This is the "Sync repositories" action used from the project context
+     * (Repositories tab, Create-from-GitHub modal) so a freshly connected GitHub
+     * account can link repositories without first visiting the GitHub hub.
+     *
+     * <p>Each installation sync is isolated (try/catch) so one dead installation
+     * never aborts the whole run. The frontend calls this with a long/no timeout
+     * since a large mirror takes time; it is a manual, user-initiated action.
+     */
+    @PostMapping("/repos/sync")
+    public SyncResultDTO syncAllRepositories() {
+        List<GithubInstallation> installations = properties.isAppConfigured()
+                ? syncService.discoverAndSyncInstallations()
+                : installationRepository.findAll();
+        int repos = 0;
+        int prs = 0;
+        int commits = 0;
+        for (GithubInstallation installation : installations) {
+            try {
+                GithubSyncService.SyncResult result = syncService.syncInstallation(installation.getInstallationId());
+                repos += result.repositories();
+                prs += result.pullRequests();
+                commits += result.commits();
+            } catch (GithubException e) {
+                log.warn("Sync skipped for installation {} ({}): {}",
+                        installation.getInstallationId(), installation.getAccountLogin(), e.getMessage());
+            }
+        }
+        return new SyncResultDTO(repos, prs, commits);
+    }
+
+    /**
      * Repos the CURRENT user can access (workspace mirror ∩ user's GitHub access).
      * A user with no GitHub connection gets {@code connected=false} and an empty list.
      */
@@ -264,11 +299,17 @@ public class GithubIntegrationController {
     @org.springframework.web.bind.annotation.ExceptionHandler(GithubException.class)
     public ResponseEntity<java.util.Map<String, String>> handleException(GithubException e) {
         if (e.getStatus() == 401) {
-            // Connection revoked on GitHub — the connection row is already deleted;
-            // tell the frontend to re-prompt for authorization (Connect CTA).
+            // 401 carries a machine-readable code set by the throwing site:
+            //   github_reconnect_required - revoked OAuth grant (connection dropped)
+            //   github_sso_required       - token fine, org needs SAML authorization
+            //   github_app_config_invalid - GitHub App JWT rejected (bad credentials)
+            // Anything else is a generic github_error - never default to
+            // "reconnect required": that would wrongly route the user into the OAuth
+            // connect loop for unrelated failures.
+            String code = e.getErrorCode() != null ? e.getErrorCode() : "github_error";
             return ResponseEntity.status(401).body(java.util.Map.of(
-                    "error", "github_reconnect_required",
-                    "message", "Your GitHub connection was revoked - connect your GitHub account again"));
+                    "error", code,
+                    "message", e.getMessage()));
         }
         return ResponseEntity.badRequest()
                 .body(java.util.Map.of("error", "github_error", "message", e.getMessage()));
