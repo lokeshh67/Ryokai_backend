@@ -8,7 +8,17 @@
                 <pattern>%cyan(%d{HH:mm:ss.SSS}) %highlight(%-5level) %yellow([%thread]) %magenta([traceId=%X{traceId:-} spanId=%X{spanId:-} corrId=%X{correlationId:-}]) %blue(%logger{36}) - %msg%n</pattern>
             </encoder>
         </appender>
-        <root level="INFO"><appender-ref ref="CONSOLE"/></root>
+        <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+            <file>logs/taskflow-dev.log</file>
+            <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+                <fileNamePattern>logs/taskflow-dev.%d{yyyy-MM-dd}.log</fileNamePattern>
+                <maxHistory>7</maxHistory>
+            </rollingPolicy>
+            <encoder>
+                <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] [corrId=%X{correlationId:-}] %logger{36} - %msg%n</pattern>
+            </encoder>
+        </appender>
+        <root level="INFO"><appender-ref ref="CONSOLE"/><appender-ref ref="FILE"/></root>
     </springProfile>
 
     <springProfile name="prod">

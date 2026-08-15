@@ -78,9 +78,10 @@ public class ProjectController {
         return ResponseEntity.status(HttpStatus.CREATED).body(project);
     }
 
-    /** Links a connected GitHub repository to the project (idempotent). */
+    /** Links a connected GitHub repository to the project (idempotent).
+     *  Workspace-separated rule enforced in the service: org = org permission,
+     *  crew = any crew member, personal = creator only. */
     @PutMapping("/{projectId}/github-repos")
-    @PreAuthorize("hasPermission(#projectId, 'Project', 'PROJECT_UPDATE')")
     public ResponseEntity<ProjectResponseDTO> linkGithubRepo(
             @PathVariable Long projectId,
             @RequestBody LinkGithubRepoRequest request,
@@ -89,9 +90,8 @@ public class ProjectController {
         return ResponseEntity.ok(projectService.linkGithubRepo(projectId, request.getRepoFullName(), currentUser));
     }
 
-    /** Unlinks a GitHub repository from the project (idempotent). */
+    /** Unlinks a GitHub repository from the project (idempotent). Same workspace rule as link. */
     @DeleteMapping("/{projectId}/github-repos/{owner}/{repo}")
-    @PreAuthorize("hasPermission(#projectId, 'Project', 'PROJECT_UPDATE')")
     public ResponseEntity<ProjectResponseDTO> unlinkGithubRepo(
             @PathVariable Long projectId,
             @PathVariable String owner,
@@ -113,8 +113,10 @@ public class ProjectController {
 
     @DeleteMapping("/{projectId}")
     @PreAuthorize("hasPermission(#projectId, 'Project', 'PROJECT_DELETE')")
-    public ResponseEntity<Void> deleteProject(@PathVariable Long projectId) {
-        projectService.deleteProject(projectId);
+    public ResponseEntity<Void> deleteProject(@PathVariable Long projectId,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        User currentUser = userService.getCurrentUser(userDetails.getUsername());
+        projectService.deleteProject(projectId, currentUser);
         return ResponseEntity.noContent().build();
     }
 

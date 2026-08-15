@@ -27,6 +27,8 @@ import com.example.taskflow.crew.infrastructure.persistence.CrewInviteRepository
 import com.example.taskflow.crew.infrastructure.persistence.CrewMemberRepository;
 import com.example.taskflow.crew.infrastructure.persistence.CrewRepository;
 import com.example.taskflow.notification.application.NotificationService;
+import com.example.taskflow.github.domain.GithubUserConnection;
+import com.example.taskflow.github.infrastructure.persistence.GithubUserConnectionRepository;
 
 @Service
 public class CrewMembershipService {
@@ -41,17 +43,20 @@ public class CrewMembershipService {
     private final CrewChannelRepository channelRepository;
     private final CrewInviteRepository inviteRepository;
     private final NotificationService notificationService;
+    private final GithubUserConnectionRepository githubUserConnectionRepository;
 
     public CrewMembershipService(CrewRepository crewRepository,
                                  CrewMemberRepository crewMemberRepository,
                                  CrewChannelRepository channelRepository,
                                  CrewInviteRepository inviteRepository,
-                                 NotificationService notificationService) {
+                                 NotificationService notificationService,
+                                 GithubUserConnectionRepository githubUserConnectionRepository) {
         this.crewRepository = crewRepository;
         this.crewMemberRepository = crewMemberRepository;
         this.channelRepository = channelRepository;
         this.inviteRepository = inviteRepository;
         this.notificationService = notificationService;
+        this.githubUserConnectionRepository = githubUserConnectionRepository;
     }
 
     private Crew getCrewEntity(Long crewId) {
@@ -72,7 +77,10 @@ public class CrewMembershipService {
     }
 
     private CrewMemberDTO mapToMemberDTO(CrewMember m) {
-        return new CrewMemberDTO(m.getUser().getId(), m.getUser().getUsername(), m.getRole(), m.getJoinedAt());
+        String githubLogin = githubUserConnectionRepository.findByUserId(m.getUser().getId())
+                .map(GithubUserConnection::getGithubLogin)
+                .orElse(null);
+        return new CrewMemberDTO(m.getUser().getId(), m.getUser().getUsername(), m.getRole(), m.getJoinedAt(), githubLogin);
     }
 
     private CrewInviteDTO mapToInviteDTO(CrewInvite i) {

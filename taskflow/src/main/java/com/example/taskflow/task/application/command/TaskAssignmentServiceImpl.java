@@ -14,6 +14,8 @@ import com.example.taskflow.user.domain.User;
 import com.example.taskflow.task.api.response.TaskResponseDTO;
 import com.example.taskflow.crew.infrastructure.persistence.CrewRepository;
 import com.example.taskflow.organization.membership.infrastructure.persistence.OrganizationMembershipRepository;
+import com.example.taskflow.organization.core.domain.Organization;
+import com.example.taskflow.organization.core.infrastructure.persistence.OrganizationRepository;
 import com.example.taskflow.task.infrastructure.persistence.TaskRepository;
 import com.example.taskflow.team.infrastructure.persistence.TeamRepository;
 
@@ -32,6 +34,7 @@ public class TaskAssignmentServiceImpl implements TaskAssignmentService {
     private final TeamRepository teamRepository;
     private final OrganizationMembershipRepository membershipRepository;
     private final CrewRepository crewRepository;
+    private final OrganizationRepository organizationRepository;
     private final TaskHierarchyValidator taskHierarchyValidator;
 
     @Value("${app.reminders.timezone:Asia/Kolkata}")
@@ -45,6 +48,7 @@ public class TaskAssignmentServiceImpl implements TaskAssignmentService {
                                      TeamRepository teamRepository,
                                      OrganizationMembershipRepository membershipRepository,
                                      CrewRepository crewRepository,
+                                     OrganizationRepository organizationRepository,
                                      TaskHierarchyValidator taskHierarchyValidator) {
         this.taskRepository = taskRepository;
         this.taskAuditService = taskAuditService;
@@ -52,6 +56,7 @@ public class TaskAssignmentServiceImpl implements TaskAssignmentService {
         this.teamRepository = teamRepository;
         this.membershipRepository = membershipRepository;
         this.crewRepository = crewRepository;
+        this.organizationRepository = organizationRepository;
         this.taskHierarchyValidator = taskHierarchyValidator;
     }
 
@@ -103,16 +108,25 @@ public class TaskAssignmentServiceImpl implements TaskAssignmentService {
             task.setOrg(team.getOrganization());
             task.setCrew(null);
         } else if (!isPersonal && crewId == null) {
-            var memberships = membershipRepository.findByUserId(creator.getId());
-            if (!memberships.isEmpty()) {
-                task.setOrg(memberships.get(0).getOrganization());
-            } else {
-                if (assignee != null) {
-                    var assigneeMemberships = membershipRepository.findByUserId(assignee.getId());
-                    if (!assigneeMemberships.isEmpty()) {
-                        task.setOrg(assigneeMemberships.get(0).getOrganization());
-                    }
+            // Org task scoping is explicit-first: request.orgId wins; otherwise
+            // fall back to the creator's own org membership (which
+            // TaskHierarchyValidator.validateOrgOrTeamTask has already required
+            // for non-super-admins). Never leave a task scope-less - the
+            // authorization layer would mis-classify it as PERSONAL.
+            Long explicitOrgId = cmd.getRequest().getOrgId();
+            if (explicitOrgId != null) {
+                if (!creator.isSuperAdmin()
+                        && !membershipRepository.existsByUserIdAndOrganizationId(creator.getId(), explicitOrgId)) {
+                    throw new IllegalArgumentException("You are not a member of organization " + explicitOrgId);
                 }
+                task.setOrg(organizationRepository.findById(explicitOrgId)
+                        .orElseThrow(() -> new IllegalArgumentException("Organization not found: " + explicitOrgId)));
+            } else {
+                var memberships = membershipRepository.findByUserId(creator.getId());
+                if (memberships.isEmpty()) {
+                    throw new IllegalArgumentException("orgId or teamId is required to create an organization task");
+                }
+                task.setOrg(memberships.get(0).getOrganization());
             }
             task.setCrew(null);
         } else if (isPersonal) {

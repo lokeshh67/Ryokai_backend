@@ -5,6 +5,11 @@ Owner: Ryokai · Relates to: `com.example.taskflow.github`, `src/github`, `src/p
 
 ## 1. Product model
 
+> **Direction (2026-08-15):** org + permission/RBAC work is **parked**. Active scope =
+> **Personal + Crew only**, with a hard rule: **everything is separated by workspace —
+> nothing mingles**. Permissions are an org concept; personal/crew access uses simple
+> ownership rules (creator / assignee / crew membership / repo owner).
+
 ### 1.1 Personal mode (built ~40%, verify against §6)
 
 - GitHub App installation on the user's own account; repos mirrored into
@@ -119,12 +124,12 @@ Deliberately NOT a personal hub. No "mirror all my repos" behavior.
 
 | Phase | Scope | Exit criteria |
 |---|---|---|
-| **P1.1** Link-flow fixes (2026-08-14) | /repos access metadata, cache eviction, inline sync in picker, connect→auto-sync | Link works from a fresh project without hub round-trip |
-| **P1.2** Realtime | Wire STOMP webhook events to frontend | PR/commit events appear live |
-| **P1.3** File browser | Contents API read-only tree in dock | Browse repo files in project |
-| **P2** Task↔PR + edit/commit | Branch-per-task, edit/commit via Contents, AI commit messages, statement-level diff | Full personal loop |
-| **P3** Crew | §2 entities + §4.2/4.3 flows + invite UI | Collaborator auto-invite works end-to-end |
-| **P4** Org | §1.3 + §4.4 | Enterprise connect/onboard/governance |
+| **P1.1** Link-flow fixes ✅ 2026-08-14 | /repos access metadata, cache eviction, inline sync in picker, connect→auto-sync; 401 classification (reconnect vs SSO vs app-config); discovery/sync separation; creator-ownership gating (org rules only apply to org projects) | Link works from a fresh project without hub round-trip |
+| **P1.2** Realtime ✅ 2026-08-15 | Wire STOMP webhook events to frontend | PR/commit events appear live |
+| **P1.3** File browser ✅ 2026-08-15 | Contents API read-only tree in dock | Browse repo files in project |
+| **P2** Task↔PR ✅ 2026-08-15 (V64 links, workspace-scoped picker, tabs everywhere); edit/commit ✅ backend+frontend 2026-08-15 (file read/write, create branch, open PR + mirror sync) | Branch-per-task, edit/commit via Contents, AI commit messages, statement-level diff | Full personal loop |
+| **P3** Crew backend ✅ entities/endpoints 2026-08-15; UI ✅ 2026-08-15 (panel v2: real githubLogin, Radix Select, in-panel sync/connect) | §2 entities + §4.2/4.3 flows + invite UI | Collaborator auto-invite works end-to-end |
+| **P4** Org ❌ PARKED (2026-08-15) | §1.3 + §4.4 — deferred until personal + crew are solid | Enterprise connect/onboard/governance |
 
 ## 6. Current implementation status (verified 2026-08-14)
 
@@ -137,8 +142,9 @@ Deliberately NOT a personal hub. No "mirror all my repos" behavior.
 | Realtime to frontend | 🟡 backend only |
 | File browser / edit / commit | ❌ |
 | Task↔PR linking | ❌ |
-| Crew federated sharing + provisioning | ❌ |
-| Org mode | ❌ |
+| Crew federated sharing + provisioning | ✅ 2026-08-15 (backend V63 + UI panel + per-member githubLogin) |
+| Org mode | ❌ parked (2026-08-15) |
+| Task↔PR linking | ✅ 2026-08-15 (V64, workspace-scoped picker) |
 | Token encryption at rest | 🟡 roadmap |
 
 ## 7. Known constraints (design contracts)

@@ -14,6 +14,11 @@ import com.example.taskflow.github.domain.RepositoryConnection;
 import com.example.taskflow.github.dto.CommitDTO;
 import com.example.taskflow.github.dto.CommitListDTO;
 import com.example.taskflow.github.dto.GithubConfigDTO;
+import com.example.taskflow.github.dto.GithubContentItemDTO;
+import com.example.taskflow.github.dto.GithubFileDTO;
+import com.example.taskflow.github.dto.FileUpdateRequest;
+import com.example.taskflow.github.dto.BranchCreateRequest;
+import com.example.taskflow.github.dto.PullCreateRequest;
 import com.example.taskflow.github.dto.InstallationDTO;
 import com.example.taskflow.github.dto.PullRequestDTO;
 import com.example.taskflow.github.dto.PullRequestListDTO;
@@ -37,9 +42,12 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import jakarta.validation.Valid;
 
 /**
  * Authenticated GitHub App API consumed by the frontend. All endpoints require the
@@ -66,6 +74,7 @@ public class GithubIntegrationController {
     private final GithubSyncService syncService;
     private final GithubConnectService connectService;
     private final GithubUserAccessService accessService;
+    private final GithubClient githubClient;
     private final UserService userService;
 
     @Value("${app.frontend-url:http://localhost:5173}")
@@ -80,6 +89,7 @@ public class GithubIntegrationController {
             GithubSyncService syncService,
             GithubConnectService connectService,
             GithubUserAccessService accessService,
+            GithubClient githubClient,
             UserService userService) {
         this.properties = properties;
         this.installationRepository = installationRepository;
@@ -89,6 +99,7 @@ public class GithubIntegrationController {
         this.syncService = syncService;
         this.connectService = connectService;
         this.accessService = accessService;
+        this.githubClient = githubClient;
         this.userService = userService;
     }
 
@@ -263,6 +274,103 @@ public class GithubIntegrationController {
         return new CommitListDTO(fullName, commits.stream().map(this::toDto).toList());
     }
 
+    /** Read-only file browser: directory listing of a repository (Contents API). */
+    @GetMapping("/repos/{owner}/{repo}/contents")
+    public List<GithubContentItemDTO> contents(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable String owner,
+            @PathVariable String repo,
+            @RequestParam(value = "path", required = false) String path) {
+        String fullName = owner + "/" + repo;
+        requireRepoAccess(userDetails, fullName);
+        Long installationId = installationIdFor(fullName);
+        return githubClient.getContents(installationId, owner, repo, path);
+    }
+
+    /** Reads a single file (metadata + sha + decoded content). */
+    @GetMapping("/repos/{owner}/{repo}/file")
+    public GithubFileDTO file(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable String owner,
+            @PathVariable String repo,
+            @RequestParam String path,
+            @RequestParam(value = "ref", required = false) String ref) {
+        String fullName = owner + "/" + repo;
+        requireRepoAccess(userDetails, fullName);
+        String defaultBranch = repositoryRepository.findByFullName(fullName)
+                .map(RepositoryConnection::getDefaultBranch)
+                .orElse(null);
+        java.util.Map<String, Object> f = githubClient.getFile(installationIdFor(fullName), owner, repo, path, ref);
+        if (f == null || f.get("type") != null && !"file".equals(f.get("type"))) {
+            throw new GithubException("File not found: " + path);
+        }
+        String encoding = str(f.get("encoding"));
+        String content = "base64".equals(encoding) && f.get("content") instanceof String b64
+                ? new String(java.util.Base64.getMimeDecoder().decode(b64), java.nio.charset.StandardCharsets.UTF_8)
+                : str(f.get("content"));
+        return new GithubFileDTO(
+                str(f.get("name")),
+                str(f.get("path")),
+                f.get("size") instanceof Number n ? n.longValue() : 0L,
+                str(f.get("sha")),
+                content,
+                "utf-8",
+                defaultBranch);
+    }
+
+    /** Creates or updates a file (Contents write API). */
+    @PutMapping("/repos/{owner}/{repo}/file")
+    public java.util.Map<String, Object> writeFile(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable String owner,
+            @PathVariable String repo,
+            @Valid @RequestBody FileUpdateRequest request) {
+        String fullName = owner + "/" + repo;
+        requireRepoAccess(userDetails, fullName);
+        String b64 = java.util.Base64.getEncoder().encodeToString(
+                request.content().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        return githubClient.updateFile(installationIdFor(fullName), owner, repo, request.path(),
+                request.message(), b64, request.branch(), request.sha());
+    }
+
+    /** Creates a branch from a base branch. */
+    @PostMapping("/repos/{owner}/{repo}/branches")
+    public java.util.Map<String, Object> createBranch(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable String owner,
+            @PathVariable String repo,
+            @Valid @RequestBody BranchCreateRequest request) {
+        String fullName = owner + "/" + repo;
+        requireRepoAccess(userDetails, fullName);
+        return githubClient.createBranch(installationIdFor(fullName), owner, repo, request.name(), request.base());
+    }
+
+    /** Opens a pull request and syncs it into the workspace mirror so it shows everywhere. */
+    @PostMapping("/repos/{owner}/{repo}/pulls")
+    public java.util.Map<String, Object> openPullRequest(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable String owner,
+            @PathVariable String repo,
+            @Valid @RequestBody PullCreateRequest request) {
+        String fullName = owner + "/" + repo;
+        requireRepoAccess(userDetails, fullName);
+        java.util.Map<String, Object> pr = githubClient.openPullRequest(
+                installationIdFor(fullName), owner, repo, request.title(), request.body(), request.head(), request.base());
+        Object number = pr != null ? pr.get("number") : null;
+        if (number instanceof Number n) {
+            try {
+                syncService.syncSinglePullRequest(fullName, n.intValue());
+            } catch (Exception e) {
+                log.warn("Opened PR #{} but mirror sync failed: {}", n, e.getMessage());
+            }
+        }
+        return pr;
+    }
+
+    private static String str(Object o) {
+        return o instanceof String s ? s : null;
+    }
+
     @PostMapping("/repos/{owner}/{repo}/pulls/{number}/refresh")
     public PullRequestDTO refreshPullRequest(
             @AuthenticationPrincipal UserDetails userDetails,
@@ -294,6 +402,15 @@ public class GithubIntegrationController {
         if (!accessService.canAccess(user, fullName)) {
             throw new GithubException("You don't have access to this repository: " + fullName);
         }
+    }
+
+    /**
+     * Scalar fetch of the installation id - NEVER via a detached entity's lazy
+     * {@code installation} proxy (LazyInitializationException outside a session).
+     */
+    private Long installationIdFor(String fullName) {
+        return repositoryRepository.findInstallationIdByFullName(fullName)
+                .orElseThrow(() -> new GithubException("Repository not connected: " + fullName));
     }
 
     @org.springframework.web.bind.annotation.ExceptionHandler(GithubException.class)

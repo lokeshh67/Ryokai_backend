@@ -16,4 +16,5 @@ public class CrewMemberDTO {
     private String username;
     private CrewRole role;
     private LocalDateTime joinedAt;
+    private String githubLogin;
 }

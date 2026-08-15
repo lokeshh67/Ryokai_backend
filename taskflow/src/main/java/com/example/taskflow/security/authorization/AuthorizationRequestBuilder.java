@@ -95,6 +95,12 @@ public class AuthorizationRequestBuilder {
                 context.put("crewId", (Long) getCrewId.invoke(dto));
 
             java.lang.reflect.Method getIsPersonal = getMethodSafe(dto.getClass(), "getIsPersonal");
+            if (getIsPersonal == null) {
+                // Lombok/plain boolean getters are exposed as isPersonal()
+                // (e.g. TaskRequestDTO) - fall back so the DTO's mode flag is
+                // honored instead of silently defaulting to non-personal.
+                getIsPersonal = getMethodSafe(dto.getClass(), "isPersonal");
+            }
             if (getIsPersonal != null) {
                 Object res = getIsPersonal.invoke(dto);
                 if (res instanceof Boolean b)

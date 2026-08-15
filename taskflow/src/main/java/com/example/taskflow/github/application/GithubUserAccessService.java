@@ -169,6 +169,37 @@ public class GithubUserAccessService {
         return accessibleRepos(user).contains(repoFullName.trim().toLowerCase(Locale.ROOT));
     }
 
+    /**
+     * Whether the user OWNS the repo: it lives on an installation of their own
+     * GitHub account (the app installation proves ownership). Sharing repos into a
+     * crew project is owner-only - collaborators can work on the repo after being
+     * invited, but cannot re-share someone else's repo.
+     */
+    public boolean isRepoOwner(User user, String repoFullName) {
+        if (repoFullName == null || repoFullName.isBlank()) {
+            return false;
+        }
+        Optional<GithubUserConnection> connection = connectionFor(user);
+        if (connection.isEmpty()) {
+            return false;
+        }
+        String login = connection.get().getGithubLogin();
+        if (login == null || login.isBlank()) {
+            return false;
+        }
+        String fullName = repoFullName.trim();
+        for (GithubInstallation installation : installationRepository.findAll()) {
+            if (login.equalsIgnoreCase(installation.getAccountLogin())) {
+                for (RepositoryConnection repo : repositoryRepository.findByInstallation(installation)) {
+                    if (repo.getFullName().equalsIgnoreCase(fullName)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
     /** Invalidates the cached access set (called after (re-)connect). */
     public void invalidate(Long userId) {
         accessCache.invalidate(userId);

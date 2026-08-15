@@ -180,9 +180,21 @@ public class GithubSyncService {
         GithubPullRequest pr = pullRequestRepository
                 .findByRepoFullNameAndPrNumber(repoFullName, number)
                 .orElseGet(GithubPullRequest::new);
+        boolean isNew = pr.getId() == null;
+        String prevState = pr.getState();
+        String prevTitle = pr.getTitle();
+        boolean prevDraft = pr.isDraft();
         GithubMappings.applyPullRequestPayload(pr, prPayload, repoFullName);
+        boolean changed = isNew
+                || !java.util.Objects.equals(prevState, pr.getState())
+                || !java.util.Objects.equals(prevTitle, pr.getTitle())
+                || prevDraft != pr.isDraft();
         pullRequestRepository.save(pr);
-        broadcast(repoFullName, "pull_request", pr.getPrNumber(), pr.getState());
+        // Broadcast ONLY on a real change. A no-op sync must not trigger the
+        // frontend's invalidate -> refetch (refresh:true) -> sync -> broadcast loop.
+        if (changed) {
+            broadcast(repoFullName, "pull_request", pr.getPrNumber(), pr.getState());
+        }
     }
 
     @Transactional
@@ -191,15 +203,22 @@ public class GithubSyncService {
             return;
         }
         int saved = 0;
+        int newCommits = 0;
         for (Map<String, Object> payload : commitPayloads) {
             GithubCommit commit = commitRepository
                     .findByRepoFullNameAndSha(repoFullName, String.valueOf(payload.get("sha")))
                     .orElseGet(GithubCommit::new);
+            if (commit.getId() == null) {
+                newCommits++;
+            }
             GithubMappings.applyCommitPayload(commit, payload, repoFullName, branch);
             commitRepository.save(commit);
             saved++;
         }
-        broadcast(repoFullName, "commits", saved, branch);
+        // Commits are immutable: only a genuinely new commit is worth broadcasting.
+        if (newCommits > 0) {
+            broadcast(repoFullName, "commits", saved, branch);
+        }
     }
 
     // ------------------------------------------------------------------
@@ -228,9 +247,21 @@ public class GithubSyncService {
 
         int prs = 0;
         int commits = 0;
+        // Per-repo resilience: an empty repository (GitHub 409 "Git Repository is
+        // empty") or any single repo failure must NOT roll back the whole
+        // installation sync - the mirror rows from syncInstallationRepositories
+        // are part of this transaction and would otherwise vanish.
         for (RepositoryConnection repo : repositoryRepository.findByInstallation(installation)) {
-            prs += syncPullRequests(repo.getFullName());
-            commits += syncCommits(repo.getFullName());
+            try {
+                prs += syncPullRequests(repo.getFullName());
+            } catch (GithubException e) {
+                log.warn("PR sync skipped for {}: {}", repo.getFullName(), e.getMessage());
+            }
+            try {
+                commits += syncCommits(repo.getFullName());
+            } catch (GithubException e) {
+                log.warn("Commit sync skipped for {}: {}", repo.getFullName(), e.getMessage());
+            }
         }
         return new SyncResult(repoCount(repositoryRepository.findByInstallation(installation)), prs, commits);
     }
@@ -254,8 +285,19 @@ public class GithubSyncService {
     @Transactional
     public int syncCommits(String repoFullName) {
         return withLiveRepo(repoFullName, repo -> {
-            List<Map<String, Object>> commits = githubClient.listCommits(
-                    repo.getInstallation().getInstallationId(), repo.getOwner(), repo.getName(), null);
+            List<Map<String, Object>> commits;
+            try {
+                commits = githubClient.listCommits(
+                        repo.getInstallation().getInstallationId(), repo.getOwner(), repo.getName(), null);
+            } catch (GithubException e) {
+                // An empty repo has no commits - GitHub answers 409 "Git Repository is
+                // empty". Treat that as zero commits, not an error.
+                if (e.getStatus() == 409 && e.getMessage() != null
+                        && e.getMessage().toLowerCase(java.util.Locale.ROOT).contains("empty")) {
+                    return 0;
+                }
+                throw e;
+            }
             upsertCommits(commits, repo.getFullName(), null);
             return commits.size();
         });
@@ -301,8 +343,14 @@ public class GithubSyncService {
 
     private void broadcast(String repoFullName, String type, Object detail, Object state) {
         try {
-            realtimeBroadcaster.broadcastGithubEvent(repoFullName, Map.of(
-                    "type", type, "detail", detail, "state", state, "at", java.time.Instant.now().toString()));
+            // LinkedHashMap: Map.of would NPE on a null value (branch is null for
+            // default-branch commit syncs) and kill the realtime feed silently.
+            java.util.Map<String, Object> payload = new java.util.LinkedHashMap<>();
+            payload.put("type", type);
+            payload.put("detail", detail);
+            payload.put("state", state);
+            payload.put("at", java.time.Instant.now().toString());
+            realtimeBroadcaster.broadcastGithubEvent(repoFullName, payload);
         } catch (Exception e) {
             log.warn("GitHub realtime broadcast failed for {}: {}", repoFullName, e.getMessage());
         }

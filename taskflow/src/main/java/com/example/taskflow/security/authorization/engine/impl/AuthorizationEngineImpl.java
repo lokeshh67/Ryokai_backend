@@ -7,10 +7,14 @@ import com.example.taskflow.security.authorization.engine.MembershipResolver;
 import com.example.taskflow.security.authorization.engine.OwnershipResolver;
 import com.example.taskflow.security.authorization.engine.PolicyEvaluator;
 import com.example.taskflow.security.authorization.engine.RBACAuthorizer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 @Service
 public class AuthorizationEngineImpl implements AuthorizationEngine {
+
+    private static final Logger log = LoggerFactory.getLogger(AuthorizationEngineImpl.class);
 
     private final MembershipResolver membershipResolver;
     private final OwnershipResolver ownershipResolver;
@@ -32,6 +36,7 @@ public class AuthorizationEngineImpl implements AuthorizationEngine {
         // Stage 1: Membership checks visibility
         AuthorizationDecision membershipDecision = membershipResolver.resolveMembership(request);
         if (membershipDecision.isDenied()) {
+            logDenial(request, "MEMBERSHIP", membershipDecision);
             return membershipDecision;
         }
 
@@ -43,6 +48,7 @@ public class AuthorizationEngineImpl implements AuthorizationEngine {
         // Stage 2: Ownership checks intrinsic resource assignments
         AuthorizationDecision ownershipDecision = ownershipResolver.resolveOwnership(request);
         if (ownershipDecision.isDenied()) {
+            logDenial(request, "OWNERSHIP", ownershipDecision);
             return ownershipDecision; // Hard deny (e.g., someone explicitly blocked from this action)
         }
 
@@ -54,15 +60,32 @@ public class AuthorizationEngineImpl implements AuthorizationEngine {
         // Stage 3: RBAC explicit authorization
         AuthorizationDecision rbacDecision = rbacAuthorizer.authorize(request);
         if (rbacDecision.isDenied()) {
+            logDenial(request, "RBAC", rbacDecision);
             return rbacDecision;
         }
         
         if (rbacDecision.isAbstain()) {
-             return AuthorizationDecision.deny("ENGINE", "No applicable permissions granted");
+            AuthorizationDecision deny = AuthorizationDecision.deny("ENGINE", "No applicable permissions granted");
+            logDenial(request, "ENGINE", deny);
+            return deny;
         }
 
         // Stage 4: Business Policies
         return enforcePolicies(request, rbacDecision);
+    }
+
+    private void logDenial(AuthorizationRequest request, String stage, AuthorizationDecision decision) {
+        if (log.isWarnEnabled()) {
+            log.warn("ACCESS DENIED [{}] user={} action={} workspace={} resource={}/{} ctx={} reason={}",
+                    stage,
+                    request.getUser() != null ? request.getUser().getUsername() : "?",
+                    request.getAction() != null ? request.getAction().code() : "?",
+                    request.getWorkspaceType(),
+                    request.getResourceType(),
+                    request.getResourceId(),
+                    request.getContext(),
+                    decision.reason());
+        }
     }
 
     private AuthorizationDecision enforcePolicies(AuthorizationRequest request, AuthorizationDecision priorGrant) {

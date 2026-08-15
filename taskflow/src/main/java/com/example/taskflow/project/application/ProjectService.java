@@ -84,27 +84,16 @@ public class ProjectService {
 
     @Transactional(readOnly = true)
     public List<ProjectResponseDTO> getAllProjects(User currentUser) {
+        // STRICT default = the user's own PERSONAL workspace only (mirrors
+        // TaskQueryService). Organization and crew projects are never mixed
+        // into this list; they are only reachable via explicit scope/orgId/crewId.
         java.util.Set<Project> result = new java.util.HashSet<>();
-        
-        // 1. Add all personal projects (including crew projects created by user)
         result.addAll(projectRepository.findByCreatedById(currentUser.getId()).stream()
-                .filter(p -> p.getOrganization() == null)
+                .filter(p -> p.getOrganization() == null && p.getCrew() == null && p.getSharedCrews().isEmpty())
                 .collect(Collectors.toList()));
-                
-        // 1.5 Add projects where user is an explicit collaborator
-        result.addAll(projectRepository.findByCollaboratorsId(currentUser.getId()));
-                
-        // 2. Add organizational projects
-        var memberships = membershipRepository.findByUserId(currentUser.getId());
-        if (!memberships.isEmpty()) {
-            Organization org = memberships.get(0).getOrganization();
-            List<Project> orgProjects = projectRepository.findByOrganizationId(org.getId());
-            for (Project p : orgProjects) {
-                if (canViewProject(currentUser, p)) {
-                    result.add(p);
-                }
-            }
-        }
+        result.addAll(projectRepository.findByCollaboratorsId(currentUser.getId()).stream()
+                .filter(p -> p.getOrganization() == null && p.getCrew() == null && p.getSharedCrews().isEmpty())
+                .collect(Collectors.toList()));
         return result.stream().map(this::toResponseDTO).collect(Collectors.toList());
     }
 
@@ -116,10 +105,10 @@ public class ProjectService {
         if ("PERSONAL".equalsIgnoreCase(scope)) {
             java.util.Set<Project> result = new java.util.HashSet<>();
             result.addAll(projectRepository.findByCreatedById(currentUser.getId()).stream()
-                    .filter(p -> p.getOrganization() == null && p.getSharedCrews().isEmpty())
+                    .filter(p -> p.getOrganization() == null && p.getCrew() == null && p.getSharedCrews().isEmpty())
                     .collect(Collectors.toList()));
             result.addAll(projectRepository.findByCollaboratorsId(currentUser.getId()).stream()
-                    .filter(p -> p.getOrganization() == null && p.getSharedCrews().isEmpty())
+                    .filter(p -> p.getOrganization() == null && p.getCrew() == null && p.getSharedCrews().isEmpty())
                     .collect(Collectors.toList()));
             return result.stream().map(this::toResponseDTO).collect(Collectors.toList());
         } else if ("ORG".equalsIgnoreCase(scope) || "ORGANIZATION".equalsIgnoreCase(scope) || orgId != null) {
@@ -137,13 +126,25 @@ public class ProjectService {
                     .map(this::toResponseDTO)
                     .collect(Collectors.toList());
         } else if ("CREWS".equalsIgnoreCase(scope) || "CREW".equalsIgnoreCase(scope) || crewId != null) {
-            if (crewId == null) {
-                throw new IllegalArgumentException("Crew ID is required when scope is CREWS");
+            // Union of crew-owned projects (crew FK) and personal projects
+            // shared into the crew (sharedCrews join). With no crewId, returns
+            // the union across ALL crews the user belongs to.
+            java.util.Set<Project> crewProjects = new java.util.HashSet<>();
+            if (crewId != null) {
+                if (!crewMemberRepository.existsByIdCrewIdAndIdUserId(crewId, currentUser.getId()) && !currentUser.isSuperAdmin()) {
+                    throw new org.springframework.security.access.AccessDeniedException("User is not a member of crew " + crewId);
+                }
+                crewProjects.addAll(projectRepository.findByCrewId(crewId));
+                crewProjects.addAll(projectRepository.findProjectsForCrew(crewId));
+            } else {
+                var myCrews = crewMemberRepository.findByIdUserId(currentUser.getId());
+                for (var membership : myCrews) {
+                    Long cid = membership.getCrew().getId();
+                    crewProjects.addAll(projectRepository.findByCrewId(cid));
+                    crewProjects.addAll(projectRepository.findProjectsForCrew(cid));
+                }
             }
-            if (!crewMemberRepository.existsByIdCrewIdAndIdUserId(crewId, currentUser.getId()) && !currentUser.isSuperAdmin()) {
-                throw new org.springframework.security.access.AccessDeniedException("User is not a member of crew " + crewId);
-            }
-            return projectRepository.findProjectsForCrew(crewId).stream()
+            return crewProjects.stream()
                     .filter(p -> canViewProject(currentUser, p))
                     .map(this::toResponseDTO)
                     .collect(Collectors.toList());
@@ -212,6 +213,11 @@ public class ProjectService {
         } else if (dto.getCrewId() != null) {
             Crew crew = crewRepository.findById(dto.getCrewId())
                     .orElseThrow(() -> new RuntimeException("Crew not found"));
+            // Crew projects are a crew-space resource: crew membership required
+            // (defense in depth - the controller gate also enforces this).
+            if (!crewMemberRepository.existsByIdCrewIdAndIdUserId(dto.getCrewId(), currentUser.getId())) {
+                throw new org.springframework.security.access.AccessDeniedException("You must be a member of the crew to create projects in it");
+            }
             project.setCrew(crew);
             project.setScope(ProjectScope.CREW);
 
@@ -295,6 +301,7 @@ public class ProjectService {
     public ProjectResponseDTO linkGithubRepo(Long projectId, String repoFullName, User currentUser) {
         Project project = projectRepository.findById(projectId)
                 .orElseThrow(() -> new RuntimeException("Project not found"));
+        requireRepoLinkAccess(project, currentUser);
         if (repoFullName == null || repoFullName.isBlank()) {
             throw new IllegalArgumentException("repoFullName is required to link a GitHub repository");
         }
@@ -316,11 +323,76 @@ public class ProjectService {
         return toResponseDTO(project);
     }
 
+    /**
+     * Workspace-separated repo-link rule (org permissions are NOT used outside org
+     * projects):
+     * <ul>
+     *   <li>Org project - org permission (PROJECT_UPDATE) via the permission engine.</li>
+     *   <li>Crew project (owned by or shared to a crew) - any member of the crew may
+     *       link a repo they can access (federated model: everyone brings their own).</li>
+     *   <li>Personal project - only the creator.</li>
+     * </ul>
+     */
+    private void requireRepoLinkAccess(Project project, User currentUser) {
+        if (currentUser.isSuperAdmin()) {
+            return;
+        }
+        if (project.getOrganization() != null) {
+            if (!hasOrgPermission(currentUser, project.getOrganization(), PermissionCode.PROJECT_UPDATE)) {
+                throw new org.springframework.security.access.AccessDeniedException(
+                        "You do not have permission to link repositories in this project.");
+            }
+            return;
+        }
+        if (project.getCrew() != null) {
+            if (!crewMemberRepository.existsByIdCrewIdAndIdUserId(project.getCrew().getId(), currentUser.getId())) {
+                throw new org.springframework.security.access.AccessDeniedException(
+                        "Only crew members can link repositories into a crew project.");
+            }
+            return;
+        }
+        if (project.getSharedCrews() != null && !project.getSharedCrews().isEmpty()) {
+            boolean memberOfSharedCrew = project.getSharedCrews().stream()
+                    .anyMatch(c -> crewMemberRepository.existsByIdCrewIdAndIdUserId(c.getId(), currentUser.getId()));
+            if (!memberOfSharedCrew) {
+                throw new org.springframework.security.access.AccessDeniedException(
+                        "Only the project creator or a crew member can link repositories.");
+            }
+            return;
+        }
+        if (project.getCreatedBy() == null || !project.getCreatedBy().getId().equals(currentUser.getId())) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "Only the project creator can link repositories.");
+        }
+    }
+
+    /**
+     * Unlink is structural: org project - org permission; otherwise the creator only
+     * (or a super admin). Removing a crew SHARE is handled by CrewGithubService.
+     */
+    private void requireRepoUnlinkAccess(Project project, User currentUser) {
+        if (currentUser.isSuperAdmin()) {
+            return;
+        }
+        if (project.getOrganization() != null) {
+            if (!hasOrgPermission(currentUser, project.getOrganization(), PermissionCode.PROJECT_UPDATE)) {
+                throw new org.springframework.security.access.AccessDeniedException(
+                        "You do not have permission to unlink repositories in this project.");
+            }
+            return;
+        }
+        if (project.getCreatedBy() == null || !project.getCreatedBy().getId().equals(currentUser.getId())) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "Only the project creator can unlink repositories.");
+        }
+    }
+
     /** Removes a project's link to a GitHub repository (idempotent; mirror data untouched). */
     @Transactional
     public ProjectResponseDTO unlinkGithubRepo(Long projectId, String repoFullName, User currentUser) {
         Project project = projectRepository.findById(projectId)
                 .orElseThrow(() -> new RuntimeException("Project not found"));
+        requireRepoUnlinkAccess(project, currentUser);
         if (repoFullName == null || repoFullName.isBlank()) {
             throw new IllegalArgumentException("repoFullName is required to unlink a GitHub repository");
         }
@@ -329,9 +401,18 @@ public class ProjectService {
     }
 
     @Transactional
-    public void deleteProject(Long projectId) {
+    public void deleteProject(Long projectId, User currentUser) {
         Project project = projectRepository.findById(projectId)
                 .orElseThrow(() -> new RuntimeException("Project not found"));
+        // Defense in depth: the controller's PROJECT_DELETE gate also enforces
+        // this, but the service must never trust its caller blindly.
+        if (project.getOrganization() != null) {
+            if (!hasOrgPermission(currentUser, project.getOrganization(), PermissionCode.PROJECT_DELETE)) {
+                throw new org.springframework.security.access.AccessDeniedException("You do not have permission to delete this project.");
+            }
+        } else if (project.getCreatedBy() == null || !project.getCreatedBy().getId().equals(currentUser.getId())) {
+            throw new org.springframework.security.access.AccessDeniedException("Only the project creator can delete this project.");
+        }
         taskRepository.detachProjectFromTasks(projectId);
         projectRepository.delete(project);
     }

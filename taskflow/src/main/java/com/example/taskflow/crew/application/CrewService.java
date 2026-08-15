@@ -22,6 +22,8 @@ import com.example.taskflow.crew.infrastructure.persistence.CrewChannelRepositor
 import com.example.taskflow.crew.infrastructure.persistence.CrewMemberRepository;
 import com.example.taskflow.crew.infrastructure.persistence.CrewRepository;
 import com.example.taskflow.task.infrastructure.persistence.TaskRepository;
+import com.example.taskflow.github.domain.GithubUserConnection;
+import com.example.taskflow.github.infrastructure.persistence.GithubUserConnectionRepository;
 
 @Service
 public class CrewService {
@@ -30,15 +32,18 @@ public class CrewService {
     private final CrewMemberRepository crewMemberRepository;
     private final CrewChannelRepository channelRepository;
     private final TaskRepository taskRepository;
+    private final GithubUserConnectionRepository githubUserConnectionRepository;
 
     public CrewService(CrewRepository crewRepository,
                        CrewMemberRepository crewMemberRepository,
                        CrewChannelRepository channelRepository,
-                       TaskRepository taskRepository) {
+                       TaskRepository taskRepository,
+                       GithubUserConnectionRepository githubUserConnectionRepository) {
         this.crewRepository = crewRepository;
         this.crewMemberRepository = crewMemberRepository;
         this.channelRepository = channelRepository;
         this.taskRepository = taskRepository;
+        this.githubUserConnectionRepository = githubUserConnectionRepository;
     }
 
     private String generateSlug(String name) {
@@ -139,7 +144,10 @@ public class CrewService {
     // --- Internal Helpers ---
     
     private CrewMemberDTO mapToMemberDTO(CrewMember m) {
-        return new CrewMemberDTO(m.getUser().getId(), m.getUser().getUsername(), m.getRole(), m.getJoinedAt());
+        String githubLogin = githubUserConnectionRepository.findByUserId(m.getUser().getId())
+                .map(GithubUserConnection::getGithubLogin)
+                .orElse(null);
+        return new CrewMemberDTO(m.getUser().getId(), m.getUser().getUsername(), m.getRole(), m.getJoinedAt(), githubLogin);
     }
 
     private Crew getCrewEntity(Long crewId) {

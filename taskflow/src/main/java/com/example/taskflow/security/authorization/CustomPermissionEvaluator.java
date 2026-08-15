@@ -131,24 +131,11 @@ public class CustomPermissionEvaluator implements PermissionEvaluator {
     }
 
     private boolean evaluateNullTarget(User user, String perm) {
-        PermissionCode code;
-        try {
-            code = PermissionCode.valueOf(perm);
-        } catch (IllegalArgumentException e) {
-            log.warn("Unknown permission code used for null target: '{}'", perm);
-            return false;
-        }
-
-        // Attempt pipeline evaluation — requires org context
-        Long orgId = contextResolver.resolveOrgIdForUser(user);
-        if (orgId != null) {
-            AuthorizationRequest request = AuthorizationRequest.builder(user, code)
-                    .context(java.util.Map.of("organizationId", orgId))
-                    .build();
-            AuthorizationDecision decision = authorizationEngine.authorize(request);
-            return decision.isGranted();
-        }
-
+        // Default-deny: a null target carries no workspace context, so no
+        // authorization can be derived from it. Previously this resolved the
+        // user's org and ran the org RBAC pipeline, which could wrongly deny
+        // (or gate) personal-space creates. No endpoint passes a null target
+        // today - all permission checks pass a resource id or a DTO.
         return false;
     }
 }

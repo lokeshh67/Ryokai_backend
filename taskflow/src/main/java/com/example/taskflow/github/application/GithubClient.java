@@ -1,5 +1,6 @@
 package com.example.taskflow.github.application;
 
+import com.example.taskflow.github.dto.GithubContentItemDTO;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import java.time.Duration;
@@ -11,6 +12,7 @@ import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
 /**
@@ -69,6 +71,8 @@ public class GithubClient {
                         "The GitHub App is not installed on your GitHub account - reinstall it from the hub");
             }
             throw appJwtFailure(e);
+        } catch (RestClientException e) {
+            throw new GithubException("Could not reach GitHub: " + rootMessage(e));
         }
 
         String token = body != null ? (String) body.get("token") : null;
@@ -85,12 +89,14 @@ public class GithubClient {
     /**
      * Runs an installation-token call with self-healing: a 401/403 (revoked or
      * expired token) evicts the cache, mints a fresh token and retries exactly once.
-     * All other API errors are wrapped in a {@link GithubException} carrying
-     * GitHub's own message instead of a bare 500.
+     * EVERY failure is wrapped in a {@link GithubException} carrying GitHub's own
+     * message (or the transport error) so the UI never sees a masked 500.
      */
     private <T> T withInstallationToken(Long installationId, Function<String, T> call) {
         try {
             return call.apply(installationToken(installationId));
+        } catch (GithubException e) {
+            throw e;
         } catch (RestClientResponseException e) {
             int status = e.getStatusCode().value();
             if (status == 401 || status == 403) {
@@ -102,7 +108,20 @@ public class GithubClient {
                 }
             }
             throw new GithubException(githubErrorMessage(e), e.getStatusCode().value());
+        } catch (RestClientException e) {
+            // Transport-level failures (timeouts, resets, DNS) are not HTTP responses -
+            // surface the root cause instead of a generic 500.
+            throw new GithubException("Could not reach GitHub: " + rootMessage(e));
         }
+    }
+
+    private static String rootMessage(Throwable e) {
+        Throwable t = e;
+        while (t.getCause() != null && t.getCause() != t) {
+            t = t.getCause();
+        }
+        String msg = t.getMessage();
+        return msg == null || msg.isBlank() ? e.getClass().getSimpleName() : msg;
     }
 
     private static String githubErrorMessage(RestClientResponseException e) {
@@ -133,6 +152,8 @@ public class GithubClient {
             return list != null ? list : List.of();
         } catch (RestClientResponseException e) {
             throw appJwtFailure(e);
+        } catch (RestClientException e) {
+            throw new GithubException("Could not reach GitHub: " + rootMessage(e));
         }
     }
 
@@ -255,6 +276,26 @@ public class GithubClient {
         }
     }
 
+    /**
+     * Adds a collaborator to a repo (owner or admin required; GitHub emails the
+     * invite to the collaborator's GitHub address). Requires the GitHub App's
+     * fine-grained "Administration: write" permission. Idempotent on GitHub:
+     * re-inviting an existing collaborator is a no-op (204).
+     */
+    public void addCollaborator(Long installationId, String owner, String repo, String username) {
+        withInstallationToken(installationId, token -> {
+            restClient.put()
+                    .uri(API_BASE + "/repos/{owner}/{repo}/collaborators/{username}", owner, repo, username)
+                    .header("Authorization", "Bearer " + token)
+                    .header("Accept", "application/vnd.github+json")
+                    .header("X-GitHub-Api-Version", "2022-11-28")
+                    .header("User-Agent", "Ryokai")
+                    .retrieve()
+                    .toBodilessEntity();
+            return token;
+        });
+    }
+
     /** The authenticated GitHub user for a user OAuth token. */
     public Map<String, Object> fetchUser(String accessToken) {
         try {
@@ -293,6 +334,8 @@ public class GithubClient {
                         .body(new ParameterizedTypeReference<List<Map<String, Object>>>() {});
             } catch (RestClientResponseException e) {
                 throw new GithubException(githubErrorMessage(e), e.getStatusCode().value());
+            } catch (RestClientException e) {
+                throw new GithubException("Could not reach GitHub: " + rootMessage(e));
             }
             if (batch == null || batch.isEmpty()) {
                 break;
@@ -304,5 +347,144 @@ public class GithubClient {
             page++;
         }
         return all;
+    }
+
+    /**
+     * Read-only directory listing of a repository (Contents API). The app install
+     * token needs Contents:read, which the fine-grained install grants on the
+     * connected repos. Only metadata is returned - never file contents - so
+     * browsing a tree stays cheap even for large repositories.
+     */
+    public List<GithubContentItemDTO> getContents(Long installationId, String owner, String repo, String path) {
+        return withInstallationToken(installationId, token -> {
+            String uri = API_BASE + "/repos/" + owner + "/" + repo + "/contents"
+                    + (path != null && !path.isBlank() ? "/" + path : "");
+            List<Map<String, Object>> entries = restClient.get()
+                    .uri(uri)
+                    .header("Authorization", "Bearer " + token)
+                    .header("Accept", "application/vnd.github+json")
+                    .header("X-GitHub-Api-Version", "2022-11-28")
+                    .header("User-Agent", "Ryokai")
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<List<Map<String, Object>>>() {});
+            if (entries == null) {
+                return List.of();
+            }
+            return entries.stream()
+                    .map(e -> new GithubContentItemDTO(
+                            str(e.get("name")),
+                            str(e.get("path")),
+                            str(e.get("type")),
+                            e.get("size") instanceof Number n ? n.longValue() : 0L))
+                    .toList();
+        });
+    }
+
+    private static String str(Object o) {
+        return o instanceof String s ? s : null;
+    }
+
+    /**
+     * Reads a single file (metadata + base64 content + sha) - required before any
+     * edit, since the Contents write API demands the current sha.
+     */
+    public Map<String, Object> getFile(Long installationId, String owner, String repo, String path, String ref) {
+        return withInstallationToken(installationId, token -> {
+            String uri = API_BASE + "/repos/" + owner + "/" + repo + "/contents/" + path
+                    + (ref != null && !ref.isBlank() ? "?ref=" + ref : "");
+            return restClient.get()
+                    .uri(uri)
+                    .header("Authorization", "Bearer " + token)
+                    .header("Accept", "application/vnd.github+json")
+                    .header("X-GitHub-Api-Version", "2022-11-28")
+                    .header("User-Agent", "Ryokai")
+                    .retrieve()
+                    .body(Map.class);
+        });
+    }
+
+    /**
+     * Writes a file via the Contents API (create or update). {@code sha} is the
+     * current file sha from {@link #getFile} - required for updates. Returns the
+     * GitHub commit response map.
+     */
+    public Map<String, Object> updateFile(Long installationId, String owner, String repo, String path,
+                                          String message, String contentBase64, String branch, String sha) {
+        return withInstallationToken(installationId, token -> {
+            Map<String, Object> body = new java.util.LinkedHashMap<>();
+            body.put("message", message);
+            body.put("content", contentBase64);
+            body.put("branch", branch);
+            if (sha != null && !sha.isBlank()) {
+                body.put("sha", sha);
+            }
+            return restClient.put()
+                    .uri(API_BASE + "/repos/" + owner + "/" + repo + "/contents/" + path)
+                    .header("Authorization", "Bearer " + token)
+                    .header("Accept", "application/vnd.github+json")
+                    .header("X-GitHub-Api-Version", "2022-11-28")
+                    .header("User-Agent", "Ryokai")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(body)
+                    .retrieve()
+                    .body(Map.class);
+        });
+    }
+
+    /** Creates a branch from an existing ref (default: the repo's default branch). */
+    public Map<String, Object> createBranch(Long installationId, String owner, String repo,
+                                            String newBranch, String baseBranch) {
+        return withInstallationToken(installationId, token -> {
+            Map<String, Object> base = restClient.get()
+                    .uri(API_BASE + "/repos/" + owner + "/" + repo + "/git/ref/heads/" + baseBranch)
+                    .header("Authorization", "Bearer " + token)
+                    .header("Accept", "application/vnd.github+json")
+                    .header("X-GitHub-Api-Version", "2022-11-28")
+                    .header("User-Agent", "Ryokai")
+                    .retrieve()
+                    .body(Map.class);
+            String sha = base != null && base.get("object") instanceof Map<?, ?> obj
+                    ? (String) obj.get("sha") : null;
+            if (sha == null) {
+                throw new GithubException("Could not resolve the base branch " + baseBranch);
+            }
+            Map<String, Object> body = new java.util.LinkedHashMap<>();
+            body.put("ref", "refs/heads/" + newBranch);
+            body.put("sha", sha);
+            return restClient.post()
+                    .uri(API_BASE + "/repos/" + owner + "/" + repo + "/git/refs")
+                    .header("Authorization", "Bearer " + token)
+                    .header("Accept", "application/vnd.github+json")
+                    .header("X-GitHub-Api-Version", "2022-11-28")
+                    .header("User-Agent", "Ryokai")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(body)
+                    .retrieve()
+                    .body(Map.class);
+        });
+    }
+
+    /** Opens a pull request. Returns GitHub's PR object map. */
+    public Map<String, Object> openPullRequest(Long installationId, String owner, String repo,
+                                               String title, String body, String head, String base) {
+        return withInstallationToken(installationId, token -> {
+            Map<String, Object> payload = new java.util.LinkedHashMap<>();
+            payload.put("title", title);
+            payload.put("head", head);
+            payload.put("base", base);
+            if (body != null && !body.isBlank()) {
+                payload.put("body", body);
+            }
+            return restClient.post()
+                    .uri(API_BASE + "/repos/" + owner + "/" + repo + "/pulls")
+                    .header("Authorization", "Bearer " + token)
+                    .header("Accept", "application/vnd.github+json")
+                    .header("X-GitHub-Api-Version", "2022-11-28")
+                    .header("User-Agent", "Ryokai")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(payload)
+                    .retrieve()
+                    .body(Map.class);
+        });
     }
 }
