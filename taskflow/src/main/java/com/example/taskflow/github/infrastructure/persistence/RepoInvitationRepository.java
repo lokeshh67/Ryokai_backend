@@ -14,4 +14,6 @@ public interface RepoInvitationRepository extends JpaRepository<RepoInvitation, 
 
     boolean existsByProjectIdAndRepoFullNameAndInviteeUserId(
             Long projectId, String repoFullName, Long inviteeUserId);
+
+    void deleteByProjectIdAndRepoFullName(Long projectId, String repoFullName);
 }

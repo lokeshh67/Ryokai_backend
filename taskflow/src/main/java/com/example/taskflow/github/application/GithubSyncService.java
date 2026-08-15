@@ -270,6 +270,22 @@ public class GithubSyncService {
 
     /** Refreshes one repo's PRs. Takes a full name so the entity is re-fetched inside the
      * transaction Ã¢â‚¬â€ a caller-supplied (detached) entity would fail on its lazy installation proxy. */
+    /** Refreshes ONE repo's metadata (permissions/default branch) from GitHub. */
+    @Transactional
+    public int syncRepositoryMetadata(String repoFullName) {
+        return withLiveRepo(repoFullName, repo -> {
+            Map<String, Object> payload = githubClient.getRepository(
+                    repo.getInstallation().getInstallationId(), repo.getOwner(), repo.getName());
+            RepositoryConnection fresh = GithubMappings.repoFromPayload(payload, repo.getInstallation());
+            repo.setPrivateRepo(fresh.isPrivateRepo());
+            repo.setDefaultBranch(fresh.getDefaultBranch());
+            repo.setPermissionsJson(fresh.getPermissionsJson());
+            repo.setSyncedAt(java.time.LocalDateTime.now());
+            repositoryRepository.save(repo);
+            return 1;
+        });
+    }
+
     @Transactional
     public int syncPullRequests(String repoFullName) {
         return withLiveRepo(repoFullName, repo -> {

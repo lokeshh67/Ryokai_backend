@@ -8,6 +8,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -28,6 +30,7 @@ import org.springframework.web.client.RestClientResponseException;
 @Component
 public class GithubClient {
 
+    private static final Logger log = LoggerFactory.getLogger(GithubClient.class);
     private static final String API_BASE = "https://api.github.com";
 
     private final RestClient restClient;
@@ -294,6 +297,64 @@ public class GithubClient {
                     .toBodilessEntity();
             return token;
         });
+    }
+
+    /** Returns true when {@code username} is already a collaborator on the repo (204), false when not (404). */
+    public boolean checkCollaborator(Long installationId, String owner, String repo, String username) {
+        return withInstallationToken(installationId, token -> {
+            try {
+                restClient.get()
+                        .uri(API_BASE + "/repos/{owner}/{repo}/collaborators/{username}", owner, repo, username)
+                        .header("Authorization", "Bearer " + token)
+                        .header("Accept", "application/vnd.github+json")
+                        .header("X-GitHub-Api-Version", "2022-11-28")
+                        .header("User-Agent", "Ryokai")
+                        .retrieve()
+                        .toBodilessEntity();
+                return true;
+            } catch (RestClientResponseException e) {
+                if (e.getStatusCode().value() == 404) {
+                    return false;
+                }
+                throw new GithubException(githubErrorMessage(e), e.getStatusCode().value());
+            }
+        });
+    }
+
+    /** Removes a collaborator from a repo (owner/admin only). 404 (already removed) is treated as success. */
+    public void removeCollaborator(Long installationId, String owner, String repo, String username) {
+        withInstallationToken(installationId, token -> {
+            try {
+                restClient.delete()
+                        .uri(API_BASE + "/repos/{owner}/{repo}/collaborators/{username}", owner, repo, username)
+                        .header("Authorization", "Bearer " + token)
+                        .header("Accept", "application/vnd.github+json")
+                        .header("X-GitHub-Api-Version", "2022-11-28")
+                        .header("User-Agent", "Ryokai")
+                        .retrieve()
+                        .toBodilessEntity();
+                return token;
+            } catch (RestClientResponseException e) {
+                if (e.getStatusCode().value() == 404) {
+                    log.info("Collaborator {} already absent from {} (remove is a no-op)", username, owner + "/" + repo);
+                    return token;
+                }
+                throw new GithubException(githubErrorMessage(e), e.getStatusCode().value());
+            }
+        });
+    }
+
+    /** Fetches one repo's metadata (including permissions) as the installation. */
+    public Map<String, Object> getRepository(Long installationId, String owner, String repo) {
+        return withInstallationToken(installationId, token ->
+                restClient.get()
+                        .uri(API_BASE + "/repos/{owner}/{repo}", owner, repo)
+                        .header("Authorization", "Bearer " + token)
+                        .header("Accept", "application/vnd.github+json")
+                        .header("X-GitHub-Api-Version", "2022-11-28")
+                        .header("User-Agent", "Ryokai")
+                        .retrieve()
+                        .body(Map.class));
     }
 
     /** The authenticated GitHub user for a user OAuth token. */

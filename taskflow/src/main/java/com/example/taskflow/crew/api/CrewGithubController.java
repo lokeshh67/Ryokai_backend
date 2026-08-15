@@ -91,4 +91,17 @@ public class CrewGithubController {
             @AuthenticationPrincipal UserDetails userDetails) {
         return crewGithubService.listInvitations(crewId, projectId, currentUser(userDetails));
     }
+
+    /** Repo owner removes an accepted collaborator from their shared repo. */
+    @DeleteMapping("/repo-invitations/{owner}/{repo}/{inviteeUserId}")
+    public ResponseEntity<RepoInvitationDTO> removeCollaborator(
+            @PathVariable Long crewId,
+            @PathVariable Long projectId,
+            @PathVariable String owner,
+            @PathVariable String repo,
+            @PathVariable Long inviteeUserId,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        return ResponseEntity.ok(crewGithubService.removeCollaborator(
+                crewId, projectId, owner + "/" + repo, inviteeUserId, currentUser(userDetails)));
+    }
 }

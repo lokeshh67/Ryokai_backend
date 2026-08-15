@@ -70,16 +70,9 @@ public class TaskQueryService {
      * never leak personal or other-org data.
      */
     public Page<TaskResponseDTO> getTasksForUser(User user, Pageable pageable, String scope, Long projectId, Long crewId, Long orgId, Long teamId) {
-        // Crew workspace: strict (direct crew tasks + tasks of shared/owned projects)
-        if (crewId != null) {
-            boolean isMember = crewMemberRepository.existsByIdCrewIdAndIdUserId(crewId, user.getId());
-            if (!isMember && !user.isSuperAdmin()) {
-                throw new com.example.taskflow.shared.exception.UnauthorizedActionException("You are not authorized to view tasks for this crew.");
-            }
-            return batchMapTasks(taskRepository.findByCrewIdWithBridge(crewId, pageable));
-        }
-
-        // Project workspace: strict (existing access rule)
+        // Project workspace FIRST — the most specific scope. A project board
+        // shows ONLY that project's tasks (mode-filtered below); workspace
+        // scopes (crew/org/team) never leak into it, even when both params arrive.
         if (projectId != null) {
             Project project = projectRepository.findById(projectId)
                     .orElseThrow(() -> new IllegalArgumentException("Project not found with id: " + projectId));
@@ -89,12 +82,41 @@ public class TaskQueryService {
                     membershipRepository.existsByUserAndOrganization(user, project.getOrganization());
             boolean inTeam = project.getTeam() != null &&
                     teamMemberRepository.existsByIdTeamIdAndIdUserId(project.getTeam().getId(), user.getId());
+            // Crew workspace: EVERY crew member can VIEW the project board (act
+            // access is collaborator-gated separately on the write side).
+            boolean inCrew = project.getCrew() != null &&
+                    crewMemberRepository.existsByIdCrewIdAndIdUserId(project.getCrew().getId(), user.getId());
+            boolean inSharedCrew = project.getSharedCrews() != null && project.getSharedCrews().stream()
+                    .anyMatch(c -> crewMemberRepository.existsByIdCrewIdAndIdUserId(c.getId(), user.getId()));
+            boolean isCollaborator = project.getCollaborators() != null && project.getCollaborators().stream()
+                    .anyMatch(c -> c.getId().equals(user.getId()));
 
-            if (!isCreator && !inOrg && !inTeam && !user.isSuperAdmin()) {
+            if (!isCreator && !inOrg && !inTeam && !inCrew && !inSharedCrew && !isCollaborator && !user.isSuperAdmin()) {
                 throw new com.example.taskflow.shared.exception.UnauthorizedActionException("You are not authorized to view tasks for this project.");
             }
 
-            return batchMapTasks(taskRepository.findByProjectId(projectId, pageable));
+            // Mode-pure board: a crew-scoped project (own crew OR shared into a
+            // crew) shows ONLY crew tasks of THIS project — other crew tasks and
+            // personal tasks attached to the project stay out. Org / personal
+            // projects likewise show only their own mode's tasks.
+            Page<Task> projectTasks = taskRepository.findByProjectId(projectId, pageable);
+            boolean crewScoped = project.getCrew() != null
+                    || (project.getSharedCrews() != null && !project.getSharedCrews().isEmpty());
+            List<Task> modeFiltered = projectTasks.getContent().stream().filter(t -> {
+                if (crewScoped) return t.getCrew() != null;
+                if (project.getOrganization() != null) return t.getOrg() != null;
+                return t.getOrg() == null && t.getCrew() == null && t.getTeam() == null;
+            }).collect(Collectors.toList());
+            return batchMapList(modeFiltered, pageable, modeFiltered.size());
+        }
+
+        // Crew workspace: strict (direct crew tasks + tasks of shared/owned projects)
+        if (crewId != null) {
+            boolean isMember = crewMemberRepository.existsByIdCrewIdAndIdUserId(crewId, user.getId());
+            if (!isMember && !user.isSuperAdmin()) {
+                throw new com.example.taskflow.shared.exception.UnauthorizedActionException("You are not authorized to view tasks for this crew.");
+            }
+            return batchMapTasks(taskRepository.findByCrewIdWithBridge(crewId, pageable));
         }
 
         // Team workspace: strict (direct team tasks + tasks of the team's projects)

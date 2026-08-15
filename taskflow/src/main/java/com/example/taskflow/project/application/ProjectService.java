@@ -44,6 +44,8 @@ public class ProjectService {
     private final AuthorizationEngine authorizationEngine;
     private final com.example.taskflow.team.infrastructure.persistence.TeamObserverRepository teamObserverRepository;
     private final com.example.taskflow.crew.infrastructure.persistence.CrewRepository crewRepository;
+    private final com.example.taskflow.crew.infrastructure.persistence.CrewRepoShareRepository crewShareRepository;
+    private final com.example.taskflow.github.infrastructure.persistence.RepoInvitationRepository repoInvitationRepository;
     private final com.example.taskflow.user.infrastructure.persistence.UserRepository userRepository;
 
     public ProjectService(ProjectRepository projectRepository,
@@ -59,6 +61,8 @@ public class ProjectService {
                           AuthorizationEngine authorizationEngine,
                           com.example.taskflow.team.infrastructure.persistence.TeamObserverRepository teamObserverRepository,
                           com.example.taskflow.crew.infrastructure.persistence.CrewRepository crewRepository,
+                          com.example.taskflow.crew.infrastructure.persistence.CrewRepoShareRepository crewShareRepository,
+                          com.example.taskflow.github.infrastructure.persistence.RepoInvitationRepository repoInvitationRepository,
                           com.example.taskflow.user.infrastructure.persistence.UserRepository userRepository) {
         this.projectRepository = projectRepository;
         this.projectRepositoryLinkRepository = projectRepositoryLinkRepository;
@@ -73,6 +77,8 @@ public class ProjectService {
         this.authorizationEngine = authorizationEngine;
         this.teamObserverRepository = teamObserverRepository;
         this.crewRepository = crewRepository;
+        this.crewShareRepository = crewShareRepository;
+        this.repoInvitationRepository = repoInvitationRepository;
         this.userRepository = userRepository;
     }
 
@@ -381,6 +387,24 @@ public class ProjectService {
             }
             return;
         }
+        // Crew workspace: any crew member may unlink a repo link (mirrors the link rule -
+        // federated model: members bring and manage their own repos).
+        if (project.getCrew() != null) {
+            if (!crewMemberRepository.existsByIdCrewIdAndIdUserId(project.getCrew().getId(), currentUser.getId())) {
+                throw new org.springframework.security.access.AccessDeniedException(
+                        "Only crew members can unlink repositories in a crew project.");
+            }
+            return;
+        }
+        if (project.getSharedCrews() != null && !project.getSharedCrews().isEmpty()) {
+            boolean memberOfSharedCrew = project.getSharedCrews().stream()
+                    .anyMatch(c -> crewMemberRepository.existsByIdCrewIdAndIdUserId(c.getId(), currentUser.getId()));
+            if (!memberOfSharedCrew) {
+                throw new org.springframework.security.access.AccessDeniedException(
+                        "Only the project creator or a crew member can unlink repositories.");
+            }
+            return;
+        }
         if (project.getCreatedBy() == null || !project.getCreatedBy().getId().equals(currentUser.getId())) {
             throw new org.springframework.security.access.AccessDeniedException(
                     "Only the project creator can unlink repositories.");
@@ -397,6 +421,10 @@ public class ProjectService {
             throw new IllegalArgumentException("repoFullName is required to unlink a GitHub repository");
         }
         projectRepositoryLinkRepository.deleteByProjectIdAndRepoFullName(projectId, repoFullName.trim());
+        // Crew sharing only follows linked repos: unlinking a repo removes its crew
+        // shares and collaborator invites in this project (federated model cleanup).
+        crewShareRepository.deleteByProjectIdAndRepoFullName(projectId, repoFullName.trim());
+        repoInvitationRepository.deleteByProjectIdAndRepoFullName(projectId, repoFullName.trim());
         return toResponseDTO(project);
     }
 

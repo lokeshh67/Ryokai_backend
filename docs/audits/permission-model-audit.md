@@ -84,3 +84,45 @@ Verification: `mvnw.cmd -DskipTests clean compile` → BUILD SUCCESS (524 source
 `task/domain/validation/TaskHierarchyValidator.java`, `project/application/ProjectService.java`, `project/api/ProjectController.java`, `crew/**`, `goal/**`, `github/**`,
 `Ryokai_frontend/src/project/pages/ProjectsPage.jsx`, `Ryokai_frontend/src/task/entities/hooks/useTasks.js`,
 `Ryokai_frontend/src/project/features/api/index.js`.
+
+## 8. Crew GitHub federated model + no-GitHub members (2026-08-15)
+
+**Sharing flow (verified)**: `CrewGithubController`/`CrewGithubService` — each member shares their OWN linked repo into a crew project (owner-only, `isRepoOwner`); the owner provisions GitHub collaborator invites via `addCollaborator` under the app installation token — **GitHub itself emails the invitee** (username-based API, so the invitee must have connected their GitHub account first; otherwise `github_invitee_not_connected`).
+
+**No-GitHub crew member (implemented)**: view-everything / act-nothing.
+- `GithubIntegrationController`: split `requireRepoAccess` into `requireRepoViewAccess` (mirror + own access OR repo crew-shared into one of the user's crews) and `requireRepoWriteAccess` (own connection required). Read surfaces (contents/file/pulls/commits) use view; write surfaces (writeFile/createBranch/openPullRequest/refresh) use write. Added `CrewRepoShareRepository.findByRepoFullName`.
+- `RepositoriesTab.jsx`: crew-shared projects no longer hard-block users without GitHub — view-only banner + Sync/Link/action buttons hidden; FileTree/PRs/commits still render via backend view access.
+
+**Contract mismatch fixed**: `CrewProjectShareModal` sent `defaultAccessLevel`/`accessPermissions` (per-member EDIT/VIEW/ADMIN) that `ProjectRequestDTO` never had (silently dropped by Jackson). Rewritten to send `{ crewId, collaboratorIds }` only — matching the real creator/member crew model.
+
+**Project detail workspace-awareness**: Share/Crew Access button now renders only in PERSONAL mode (backend rejects org-project sharing and double-share); removed the unmapped `organizationId` key from the add-task payload.
+
+Verification: backend BUILD SUCCESS (2026-08-15T21:51:12).
+
+**Permission corrections (2026-08-15T22:30, user feedback)**:
+- Crew repo sharing is federated for EVERY member — a regular crew member can share repos they own, unshare their own shares, and invite collaborators on repos they shared. Backend already allowed this; the FRONTEND gate was the bug: `CrewRepoSharingPanel` gated the share picker behind `canManage` (project owner only) and told members "Only the project owner can share". Fixed: picker now shows for any connected member, and `shareable` is pre-filtered to repos the current user administers on GitHub (`permissionsJson.admin === true`) so members never pick repos the backend will reject.
+- `ProjectForm` (crew-mode edit): now shows a "Has access" summary (crew chip + current collaborators) and the collaborator picker lists ONLY members without access yet.
+- 2026-08-15T22:17 500 on POST repo-invitations: masked GithubException (no global handler) — fixed via GlobalExceptionHandler GithubException mapping (401 with machine code, else 400 with real message). GitHub App needs **Administration: Read and write** repo permission + reinstall for collaborator invites to succeed.
+
+**Crew project tasks — view for all crew members, act only for collaborators (2026-08-15T22:38, user feedback)**:
+- Bug: `TaskQueryService` project branch checked creator/org/team only — crew members got `403 UNAUTHORIZED_ACTION` on GET /tasks?projectId (no crew-membership check).
+- View: project branch now also passes for member of the project's OWN crew, member of any sharedCrew, or explicit collaborator. Every crew member can read the board.
+- Act (create/edit/complete/claim): crew-scoped projects (own crew OR sharedCrews) now require **project creator or explicit collaborator**:
+  - `TaskHierarchyValidator.validateProjectForTask`: write-attach access for crew-scoped projects = creator/collaborator only (removed the old shared-crew-membership grant that let any member write).
+  - `CrewTaskStrategy`: canCreate/canEdit/canComplete (and canClaim via canEdit) become collaborator/creator-gated when the task has a project; plain crew tasks (no project) stay member-actable. Added ProjectRepository dep.
+  - `TaskStateTransitionServiceImpl.claimTask`: project tasks require project creator/collaborator (was raw crew-membership check).
+- Frontend: `ProjectDetailPage` derives `canActOnProjectTasks` (creator or explicit collaborator in crew mode); threaded as `canAct` through BoardTab → KanbanBoard → KanbanColumn → KanbanTaskCard (drag enabled only for collaborators) and gates the New Task button.
+- Verified: backend BUILD SUCCESS + frontend vite build OK.
+
+## 9. Crew GitHub federated model — sharing panel scoping + collaborator lifecycle (2026-08-15 23:xx)
+- **Unlink cascades to crew shares**: ProjectService.unlinkGithubRepo now deletes CrewRepoShare + RepoInvitation rows for the unlinked repo (crew sharing only follows linked repos). CrewRepoShareRepository.deleteByProjectIdAndRepoFullName + RepoInvitationRepository.deleteByProjectIdAndRepoFullName.
+- **Unshare permission widened**: CrewGithubService.unshareRepo allows repo owner OR project creator OR super admin (was owner/super-admin only); UI shows Unshare for owner || canManage.
+- **Scoped repo metadata**: new GET /api/v1/github/repos/{owner}/{repo} (view-gated) + POST /api/v1/github/repos/{owner}/{repo}/refresh (write-gated; GithubSyncService.syncRepositoryMetadata + GithubClient.getRepository). CrewRepoSharingPanel now fetches metadata ONLY for linked repos (useQueries), share picker admin-set derived from those; "Sync repositories" → "Refresh linked repos" touches only linked repos.
+- **ACCEPTED detection (was never set!)**: RepoInvitation.Status.ACCEPTED existed but nothing ever set it. CrewGithubService.listInvitations now verifies PENDING invites via GithubClient.checkCollaborator (GET collaborators/{username} 204/404) and flips to ACCEPTED — "Joined" chip now appears after the invitee accepts on GitHub.
+- **Remove collaborator**: new DELETE /api/v1/crew/{crewId}/projects/{projectId}/repo-invitations/{owner}/{repo}/{inviteeUserId} (owner or super admin) -> GithubClient.removeCollaborator (DELETE collaborators/{username}, 404=no-op) + status REMOVED (new enum value). UI: Remove button for owner on ACCEPTED; re-invite possible after removal; ACCEPTED invites can no longer be re-sent (would downgrade to PENDING).
+
+## 10. Public-repo view access for crew/project members (2026-08-15 23:40)
+- requireRepoViewAccess now passes any mirror-known PUBLIC repo to any authenticated user - no GitHub connection, no collaborator invite needed to VIEW (GitHub model). Private repos still require own access OR crew-share view.
+- Refresh/sync (pulls/commits/PR-detail/single-repo metadata) is now VIEW-gated, not write-gated: sync runs under the app installation token, so a viewer (even without GitHub) keeps the mirror fresh. requireRepoWriteAccess remains on actual mutations (writeFile, createBranch, openPullRequest).
+- This kills the repeated 'You don't have access to this repository: srikarthickeyanganapathy/...' toasts for non-GitHub crew members on public repos.
+- GithubClient.removeCollaborator lambda fixed to be value-compatible (return token) for withInstallationToken generic inference - full clean compile is the ground truth (incremental compile can mask errors).

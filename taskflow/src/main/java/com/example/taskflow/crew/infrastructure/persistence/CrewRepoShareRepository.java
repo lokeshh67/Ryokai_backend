@@ -9,6 +9,8 @@ public interface CrewRepoShareRepository extends JpaRepository<CrewRepoShare, Lo
 
     List<CrewRepoShare> findByProjectIdOrderBySharedAtAsc(Long projectId);
 
+    List<CrewRepoShare> findByRepoFullName(String repoFullName);
+
     Optional<CrewRepoShare> findByProjectIdAndRepoFullName(Long projectId, String repoFullName);
 
     boolean existsByProjectIdAndRepoFullName(Long projectId, String repoFullName);

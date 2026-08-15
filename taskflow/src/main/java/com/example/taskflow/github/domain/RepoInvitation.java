@@ -37,7 +37,8 @@ public class RepoInvitation {
     public enum Status {
         PENDING,
         ACCEPTED,
-        FAILED
+        FAILED,
+        REMOVED
     }
 
     @Id

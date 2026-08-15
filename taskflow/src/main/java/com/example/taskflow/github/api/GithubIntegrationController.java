@@ -12,6 +12,8 @@ import com.example.taskflow.github.domain.GithubPullRequest;
 import com.example.taskflow.github.domain.GithubUserConnection;
 import com.example.taskflow.github.domain.RepositoryConnection;
 import com.example.taskflow.github.dto.CommitDTO;
+import com.example.taskflow.crew.infrastructure.persistence.CrewMemberRepository;
+import com.example.taskflow.crew.infrastructure.persistence.CrewRepoShareRepository;
 import com.example.taskflow.github.dto.CommitListDTO;
 import com.example.taskflow.github.dto.GithubConfigDTO;
 import com.example.taskflow.github.dto.GithubContentItemDTO;
@@ -76,6 +78,8 @@ public class GithubIntegrationController {
     private final GithubUserAccessService accessService;
     private final GithubClient githubClient;
     private final UserService userService;
+    private final CrewRepoShareRepository crewShareRepository;
+    private final CrewMemberRepository crewMemberRepository;
 
     @Value("${app.frontend-url:http://localhost:5173}")
     private String frontendUrl;
@@ -90,7 +94,9 @@ public class GithubIntegrationController {
             GithubConnectService connectService,
             GithubUserAccessService accessService,
             GithubClient githubClient,
-            UserService userService) {
+            UserService userService,
+            CrewRepoShareRepository crewShareRepository,
+            CrewMemberRepository crewMemberRepository) {
         this.properties = properties;
         this.installationRepository = installationRepository;
         this.repositoryRepository = repositoryRepository;
@@ -101,6 +107,8 @@ public class GithubIntegrationController {
         this.accessService = accessService;
         this.githubClient = githubClient;
         this.userService = userService;
+        this.crewShareRepository = crewShareRepository;
+        this.crewMemberRepository = crewMemberRepository;
     }
 
     private User currentUser(UserDetails userDetails) {
@@ -238,6 +246,46 @@ public class GithubIntegrationController {
         return new RepoListDTO(true, repos);
     }
 
+    /** Metadata for ONE repo (permissions/default branch) - lets crew sharing scope
+     *  to the project's linked repos instead of loading the user's full repo list. */
+    @GetMapping("/repos/{owner}/{repo}")
+    public RepoDTO repo(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable String owner,
+            @PathVariable String repo) {
+        String fullName = owner + "/" + repo;
+        requireRepoViewAccess(userDetails, fullName);
+        RepositoryConnection connection = repositoryRepository.findByFullName(fullName)
+                .orElseThrow(() -> new GithubException("Repository not connected: " + fullName));
+        return new RepoDTO(
+                connection.getFullName(),
+                connection.isPrivateRepo(),
+                connection.getDefaultBranch(),
+                connection.getPermissionsJson(),
+                pullRequestRepository.countByRepoFullNameAndState(fullName, "open"),
+                pullRequestRepository.countByRepoFullNameAndMergedAtIsNotNull(fullName));
+    }
+
+    /** Refreshes ONE repo's metadata from GitHub (scoped sync; needs the user's own connection). */
+    @PostMapping("/repos/{owner}/{repo}/refresh")
+    public RepoDTO refreshRepo(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable String owner,
+            @PathVariable String repo) {
+        String fullName = owner + "/" + repo;
+        requireRepoViewAccess(userDetails, fullName);
+        syncService.syncRepositoryMetadata(fullName);
+        RepositoryConnection connection = repositoryRepository.findByFullName(fullName)
+                .orElseThrow(() -> new GithubException("Repository not connected: " + fullName));
+        return new RepoDTO(
+                connection.getFullName(),
+                connection.isPrivateRepo(),
+                connection.getDefaultBranch(),
+                connection.getPermissionsJson(),
+                pullRequestRepository.countByRepoFullNameAndState(fullName, "open"),
+                pullRequestRepository.countByRepoFullNameAndMergedAtIsNotNull(fullName));
+    }
+
     @GetMapping("/repos/{owner}/{repo}/pulls")
     public PullRequestListDTO pulls(
             @AuthenticationPrincipal UserDetails userDetails,
@@ -246,8 +294,11 @@ public class GithubIntegrationController {
             @RequestParam(value = "state", required = false) String state,
             @RequestParam(value = "refresh", defaultValue = "false") boolean refresh) {
         String fullName = owner + "/" + repo;
-        requireRepoAccess(userDetails, fullName);
+        requireRepoViewAccess(userDetails, fullName);
         if (refresh) {
+            // Sync runs under the app's installation token (not the user's own
+            // connection), so any viewer can refresh the shared mirror - the write
+            // gate stays on actual mutations (edit/commit/branch/PR).
             syncService.syncPullRequests(fullName);
         }
         List<GithubPullRequest> prs = state != null && !state.isBlank()
@@ -264,7 +315,7 @@ public class GithubIntegrationController {
             @RequestParam(value = "branch", required = false) String branch,
             @RequestParam(value = "refresh", defaultValue = "false") boolean refresh) {
         String fullName = owner + "/" + repo;
-        requireRepoAccess(userDetails, fullName);
+        requireRepoViewAccess(userDetails, fullName);
         if (refresh) {
             syncService.syncCommits(fullName);
         }
@@ -282,7 +333,7 @@ public class GithubIntegrationController {
             @PathVariable String repo,
             @RequestParam(value = "path", required = false) String path) {
         String fullName = owner + "/" + repo;
-        requireRepoAccess(userDetails, fullName);
+        requireRepoViewAccess(userDetails, fullName);
         Long installationId = installationIdFor(fullName);
         return githubClient.getContents(installationId, owner, repo, path);
     }
@@ -296,7 +347,7 @@ public class GithubIntegrationController {
             @RequestParam String path,
             @RequestParam(value = "ref", required = false) String ref) {
         String fullName = owner + "/" + repo;
-        requireRepoAccess(userDetails, fullName);
+        requireRepoViewAccess(userDetails, fullName);
         String defaultBranch = repositoryRepository.findByFullName(fullName)
                 .map(RepositoryConnection::getDefaultBranch)
                 .orElse(null);
@@ -326,7 +377,7 @@ public class GithubIntegrationController {
             @PathVariable String repo,
             @Valid @RequestBody FileUpdateRequest request) {
         String fullName = owner + "/" + repo;
-        requireRepoAccess(userDetails, fullName);
+        requireRepoWriteAccess(userDetails, fullName);
         String b64 = java.util.Base64.getEncoder().encodeToString(
                 request.content().getBytes(java.nio.charset.StandardCharsets.UTF_8));
         return githubClient.updateFile(installationIdFor(fullName), owner, repo, request.path(),
@@ -341,7 +392,7 @@ public class GithubIntegrationController {
             @PathVariable String repo,
             @Valid @RequestBody BranchCreateRequest request) {
         String fullName = owner + "/" + repo;
-        requireRepoAccess(userDetails, fullName);
+        requireRepoWriteAccess(userDetails, fullName);
         return githubClient.createBranch(installationIdFor(fullName), owner, repo, request.name(), request.base());
     }
 
@@ -353,7 +404,7 @@ public class GithubIntegrationController {
             @PathVariable String repo,
             @Valid @RequestBody PullCreateRequest request) {
         String fullName = owner + "/" + repo;
-        requireRepoAccess(userDetails, fullName);
+        requireRepoWriteAccess(userDetails, fullName);
         java.util.Map<String, Object> pr = githubClient.openPullRequest(
                 installationIdFor(fullName), owner, repo, request.title(), request.body(), request.head(), request.base());
         Object number = pr != null ? pr.get("number") : null;
@@ -378,7 +429,7 @@ public class GithubIntegrationController {
             @PathVariable String repo,
             @PathVariable int number) {
         String fullName = owner + "/" + repo;
-        requireRepoAccess(userDetails, fullName);
+        requireRepoViewAccess(userDetails, fullName);
         syncService.syncSinglePullRequest(fullName, number);
         return pullRequestRepository
                 .findByRepoFullNameAndPrNumber(fullName, number)
@@ -387,14 +438,40 @@ public class GithubIntegrationController {
     }
 
     /**
-     * Every per-repo surface requires (1) the workspace mirror to know the repo and
-     * (2) the CURRENT user's GitHub identity to have access to it. Users with no
-     * connection get a "connect your GitHub account" error — never another user's data.
+     * View gate: the workspace mirror must know the repo AND either (1) the
+     * current user's GitHub identity can access it, or (2) the repo is shared
+     * into a crew the user belongs to (federated crew view). Crew members
+     * WITHOUT a GitHub connection can therefore view crew-shared repos but
+     * cannot act on them - write actions go through {@link #requireRepoWriteAccess}.
      */
-    private void requireRepoAccess(UserDetails userDetails, String fullName) {
+    private void requireRepoViewAccess(UserDetails userDetails, String fullName) {
+        User user = currentUser(userDetails);
+        RepositoryConnection repo = repositoryRepository.findByFullName(fullName)
+                .orElseThrow(() -> new GithubException("Repository not connected: " + fullName));
+        // PUBLIC repos follow the GitHub model: any authenticated Ryokai user can
+        // VIEW them - no GitHub connection and no collaborator invite needed. This
+        // is what lets crew members (even without GitHub) browse linked repos.
+        if (!repo.isPrivateRepo()) {
+            return;
+        }
+        if (accessService.canAccess(user, fullName)) {
+            return;
+        }
+        if (hasCrewShareView(user, fullName)) {
+            return;
+        }
+        throw new GithubException("You don't have access to this repository: " + fullName);
+    }
+
+    /**
+     * Write gate: acting on a repository (edit/commit/branch/PR/refresh) requires
+     * the current user's own GitHub connection - a crew member without GitHub can
+     * view crew-shared repos but cannot mutate them.
+     */
+    private void requireRepoWriteAccess(UserDetails userDetails, String fullName) {
         User user = currentUser(userDetails);
         if (accessService.connectionFor(user).isEmpty()) {
-            throw new GithubException("Connect your GitHub account to view repositories");
+            throw new GithubException("Connect your GitHub account to act on repositories");
         }
         if (repositoryRepository.findByFullName(fullName).isEmpty()) {
             throw new GithubException("Repository not connected: " + fullName);
@@ -402,6 +479,16 @@ public class GithubIntegrationController {
         if (!accessService.canAccess(user, fullName)) {
             throw new GithubException("You don't have access to this repository: " + fullName);
         }
+    }
+
+    /** True when the repo is shared into a crew the user is a member of. */
+    private boolean hasCrewShareView(User user, String fullName) {
+        for (com.example.taskflow.crew.domain.CrewRepoShare share : crewShareRepository.findByRepoFullName(fullName)) {
+            if (crewMemberRepository.existsByIdCrewIdAndIdUserId(share.getCrewId(), user.getId())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

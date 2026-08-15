@@ -177,14 +177,26 @@ public class TaskHierarchyValidator {
         // team member / member of a crew the project is shared with).
         User creator = task.getCreator();
         if (creator != null && !creator.isSuperAdmin()) {
-            boolean canAccess = (project.getCreatedBy() != null && project.getCreatedBy().getId().equals(creator.getId()))
-                    || (project.getCollaborators() != null && project.getCollaborators().stream().anyMatch(c -> c.getId().equals(creator.getId())))
-                    || (project.getOrganization() != null
-                        && membershipRepository.existsByUserIdAndOrganizationId(creator.getId(), project.getOrganization().getId()))
-                    || (project.getTeam() != null
-                        && teamMemberRepository.existsByIdTeamIdAndIdUserId(project.getTeam().getId(), creator.getId()))
-                    || (project.getSharedCrews() != null && !project.getSharedCrews().isEmpty()
-                        && project.getSharedCrews().stream().anyMatch(c -> crewMemberRepository.existsByIdCrewIdAndIdUserId(c.getId(), creator.getId())));
+            // Crew-scoped projects (own crew OR shared into a crew): only the
+            // project creator and explicit collaborators may attach tasks (act).
+            // Other crew members are VIEW-ONLY — they read the board through the
+            // query-side crew check but cannot create/edit tasks here.
+            boolean isCrewScoped = project.getCrew() != null
+                    || (project.getSharedCrews() != null && !project.getSharedCrews().isEmpty());
+            boolean canAccess;
+            if (isCrewScoped) {
+                canAccess = (project.getCreatedBy() != null && project.getCreatedBy().getId().equals(creator.getId()))
+                        || (project.getCollaborators() != null && project.getCollaborators().stream()
+                                .anyMatch(c -> c.getId().equals(creator.getId())));
+            } else {
+                canAccess = (project.getCreatedBy() != null && project.getCreatedBy().getId().equals(creator.getId()))
+                        || (project.getCollaborators() != null && project.getCollaborators().stream()
+                                .anyMatch(c -> c.getId().equals(creator.getId())))
+                        || (project.getOrganization() != null
+                            && membershipRepository.existsByUserIdAndOrganizationId(creator.getId(), project.getOrganization().getId()))
+                        || (project.getTeam() != null
+                            && teamMemberRepository.existsByIdTeamIdAndIdUserId(project.getTeam().getId(), creator.getId()));
+            }
             if (!canAccess) {
                 throw new IllegalArgumentException("You do not have access to this project");
             }

@@ -20,6 +20,8 @@ import com.example.taskflow.project.infrastructure.persistence.ProjectRepository
 import com.example.taskflow.user.domain.User;
 import com.example.taskflow.user.infrastructure.persistence.UserRepository;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,6 +33,8 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class CrewGithubService {
+
+    private static final Logger log = LoggerFactory.getLogger(CrewGithubService.class);
 
     private final CrewMemberRepository crewMemberRepository;
     private final ProjectRepository projectRepository;
@@ -110,17 +114,23 @@ public class CrewGithubService {
         return toShareDto(shareRepository.findByProjectIdAndRepoFullName(projectId, fullName).orElseThrow());
     }
 
-    /** Removes a share. Only the repo owner (or crew super admin) may unshare. */
+    /** Removes a share. The repo owner, the project creator, or a super admin may unshare. */
     @Transactional
     public void unshareRepo(Long crewId, Long projectId, String repoFullName, User currentUser) {
         requireCrewMember(crewId, currentUser);
         if (repoFullName == null || repoFullName.isBlank()) {
             throw new IllegalArgumentException("repoFullName is required");
         }
+        Project project = requireProject(projectId);
         shareRepository.findByProjectIdAndRepoFullName(projectId, repoFullName.trim())
                 .ifPresent(share -> {
-                    if (!share.getOwnerUserId().equals(currentUser.getId()) && !currentUser.isSuperAdmin()) {
-                        throw new IllegalArgumentException("Only the repo owner can unshare this repository");
+                    boolean isProjectCreator = project.getCreatedBy() != null
+                            && project.getCreatedBy().getId().equals(currentUser.getId());
+                    if (!share.getOwnerUserId().equals(currentUser.getId())
+                            && !currentUser.isSuperAdmin()
+                            && !isProjectCreator) {
+                        throw new IllegalArgumentException(
+                                "Only the repo owner or project creator can unshare this repository");
                     }
                     shareRepository.delete(share);
                 });
@@ -192,12 +202,80 @@ public class CrewGithubService {
         return toInvitationDto(invitation);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public List<RepoInvitationDTO> listInvitations(Long crewId, Long projectId, User currentUser) {
         requireCrewMember(crewId, currentUser);
-        return invitationRepository.findByProjectIdOrderByInvitedAtAsc(projectId).stream()
-                .map(this::toInvitationDto)
-                .toList();
+        List<RepoInvitation> invitations = invitationRepository.findByProjectIdOrderByInvitedAtAsc(projectId);
+        for (RepoInvitation invitation : invitations) {
+            if (invitation.getStatus() == RepoInvitation.Status.PENDING) {
+                verifyInvitationAccepted(invitation);
+            }
+        }
+        return invitations.stream().map(this::toInvitationDto).toList();
+    }
+
+    /**
+     * PENDING invites are verified against GitHub on every list: when the invitee is
+     * already a collaborator on the repo, the invite flips to ACCEPTED. This removes
+     * the webhook dependency - acceptance shows up as soon as the panel is viewed.
+     */
+    private void verifyInvitationAccepted(RepoInvitation invitation) {
+        try {
+            RepositoryConnection repo = repositoryConnectionRepository
+                    .findByFullName(invitation.getRepoFullName()).orElse(null);
+            GithubUserConnection invitee = githubUserConnectionRepository
+                    .findByUserId(invitation.getInviteeUserId()).orElse(null);
+            if (repo == null || invitee == null) {
+                return;
+            }
+            String[] parts = invitation.getRepoFullName().split("/", 2);
+            boolean accepted = githubClient.checkCollaborator(
+                    repo.getInstallation().getInstallationId(), parts[0], parts[1], invitee.getGithubLogin());
+            if (accepted) {
+                invitation.setStatus(RepoInvitation.Status.ACCEPTED);
+                invitationRepository.save(invitation);
+            }
+        } catch (Exception e) {
+            log.warn("Invitation verification skipped for {} (user {}): {}",
+                    invitation.getRepoFullName(), invitation.getInviteeUserId(), e.getMessage());
+        }
+    }
+
+    /**
+     * Repo owner removes a collaborator from their shared repo (GitHub API) and records
+     * the removal on the invitation row (status REMOVED). The owner is the member who
+     * shared the repo - only they (or a super admin) can revoke their own collaborator.
+     */
+    @Transactional
+    public RepoInvitationDTO removeCollaborator(
+            Long crewId, Long projectId, String repoFullName, Long inviteeUserId, User currentUser) {
+        requireCrewMember(crewId, currentUser);
+        if (repoFullName == null || repoFullName.isBlank() || inviteeUserId == null) {
+            throw new IllegalArgumentException("repoFullName and inviteeUserId are required");
+        }
+        String fullName = repoFullName.trim();
+        CrewRepoShare share = shareRepository.findByProjectIdAndRepoFullName(projectId, fullName)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Repository is not shared into this project: " + fullName));
+        if (!share.getOwnerUserId().equals(currentUser.getId()) && !currentUser.isSuperAdmin()) {
+            throw new IllegalArgumentException("Only the repo owner can remove collaborators");
+        }
+        RepoInvitation invitation = invitationRepository
+                .findByProjectIdAndRepoFullNameAndInviteeUserId(projectId, fullName, inviteeUserId)
+                .orElseThrow(() -> new IllegalArgumentException("No invitation exists for this collaborator"));
+        if (invitation.getStatus() == RepoInvitation.Status.ACCEPTED) {
+            RepositoryConnection repo = repositoryConnectionRepository.findByFullName(fullName)
+                    .orElseThrow(() -> new IllegalArgumentException("Repository not connected: " + fullName));
+            GithubUserConnection invitee = githubUserConnectionRepository.findByUserId(inviteeUserId)
+                    .orElseThrow(() -> new GithubException(
+                            "The collaborator has no GitHub connection", -1, "github_invitee_not_connected"));
+            String[] parts = fullName.split("/", 2);
+            githubClient.removeCollaborator(
+                    repo.getInstallation().getInstallationId(), parts[0], parts[1], invitee.getGithubLogin());
+        }
+        invitation.setStatus(RepoInvitation.Status.REMOVED);
+        invitationRepository.save(invitation);
+        return toInvitationDto(invitation);
     }
 
     private CrewRepoShareDTO toShareDto(CrewRepoShare share) {

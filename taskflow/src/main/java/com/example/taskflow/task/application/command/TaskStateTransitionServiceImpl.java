@@ -302,6 +302,17 @@ public class TaskStateTransitionServiceImpl implements TaskStateTransitionServic
         if (task.getCrew().getMembers().stream().noneMatch(cm -> cm.getUser().getId().equals(user.getId()))) {
             throw new UnauthorizedActionException("You must be a member of this crew to claim a task.");
         }
+        // Crew project tasks: only the project creator / explicit collaborators
+        // can claim (act). Other crew members are view-only on the project.
+        if (task.getProject() != null && !user.isSuperAdmin()) {
+            com.example.taskflow.project.domain.Project p = task.getProject();
+            boolean isProjectCreator = p.getCreatedBy() != null && p.getCreatedBy().getId().equals(user.getId());
+            boolean isCollaborator = p.getCollaborators() != null && p.getCollaborators().stream()
+                    .anyMatch(c -> c.getId().equals(user.getId()));
+            if (!isProjectCreator && !isCollaborator) {
+                throw new UnauthorizedActionException("Only project collaborators can claim tasks in this project.");
+            }
+        }
 
         TaskStatus fromStatus = task.getCurrentStatus();
         task.setAssignee(user);

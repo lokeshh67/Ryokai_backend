@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import com.example.taskflow.security.exception.TokenRefreshException;
+import com.example.taskflow.github.application.GithubException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -148,6 +149,20 @@ public class GlobalExceptionHandler {
             return new ResponseEntity<>(createErrorResponse(HttpStatus.NOT_FOUND, "Not Found", ex.getMessage(), "RESOURCE_NOT_FOUND", request), HttpStatus.NOT_FOUND);
         }
         return new ResponseEntity<>(createErrorResponse(HttpStatus.BAD_REQUEST, "Bad Request", ex.getMessage(), "BAD_REQUEST", request), HttpStatus.BAD_REQUEST);
+    }
+
+    @ExceptionHandler(GithubException.class)
+    public ResponseEntity<Object> handleGithubException(GithubException ex, HttpServletRequest request) {
+        // Same contract as GithubIntegrationController's local handler: a 401 carries a
+        // machine-readable code the frontend reacts to (github_reconnect_required,
+        // github_sso_required, github_app_config_invalid); anything else is a plain
+        // 400 with the real GitHub message - NEVER a masked 500.
+        if (ex.getStatus() == 401) {
+            String code = ex.getErrorCode() != null ? ex.getErrorCode() : "github_error";
+            return new ResponseEntity<>(createErrorResponse(HttpStatus.UNAUTHORIZED, "Unauthorized", ex.getMessage(), code, request), HttpStatus.UNAUTHORIZED);
+        }
+        String code = ex.getErrorCode() != null ? ex.getErrorCode() : "github_error";
+        return new ResponseEntity<>(createErrorResponse(HttpStatus.BAD_REQUEST, "Bad Request", ex.getMessage(), code, request), HttpStatus.BAD_REQUEST);
     }
 
     @ExceptionHandler(RuntimeException.class)
