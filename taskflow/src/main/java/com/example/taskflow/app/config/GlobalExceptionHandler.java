@@ -2,6 +2,7 @@ package com.example.taskflow.app.config;
 
 import org.slf4j.MDC;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.QueryTimeoutException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -71,6 +72,13 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Object> handleDataIntegrityViolationException(DataIntegrityViolationException ex, HttpServletRequest request) {
         return new ResponseEntity<>(createErrorResponse(HttpStatus.CONFLICT, "Conflict", "Database constraint violated", "DATA_INTEGRITY_VIOLATION", request), HttpStatus.CONFLICT);
+    }
+
+    @ExceptionHandler(QueryTimeoutException.class)
+    public ResponseEntity<Object> handleQueryTimeoutException(QueryTimeoutException ex, HttpServletRequest request) {
+        return new ResponseEntity<>(createErrorResponse(HttpStatus.GATEWAY_TIMEOUT, "Gateway Timeout",
+                "The database operation timed out (a concurrent sync may be holding a lock). Please retry.",
+                "DB_STATEMENT_TIMEOUT", request), HttpStatus.GATEWAY_TIMEOUT);
     }
 
     @ExceptionHandler(org.springframework.dao.OptimisticLockingFailureException.class)

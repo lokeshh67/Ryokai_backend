@@ -12,18 +12,21 @@ import com.example.taskflow.integration.websocket.RealtimeBroadcaster;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Function;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Keeps the local PR/commit mirror in sync with GitHub. Two entry points:
  *
  * <ul>
- *   <li>webhooks (push / pull_request / installation) â€” incremental, near-real-time;</li>
- *   <li>manual sync (installation repositories, per-repo PR/commit refresh) â€” backfill.</li>
+ *   <li>webhooks (push / pull_request / installation) - incremental, near-real-time;</li>
+ *   <li>manual sync (installation repositories, per-repo PR/commit refresh) - backfill.</li>
  * </ul>
  *
  * <p>After every meaningful change a STOMP broadcast is sent to
@@ -40,6 +43,16 @@ public class GithubSyncService {
     private final GithubCommitRepository commitRepository;
     private final GithubClient githubClient;
     private final RealtimeBroadcaster realtimeBroadcaster;
+    private final TransactionTemplate transactionTemplate;
+
+    /**
+     * Serializes sync operations that mutate repository_connections. A sync holds a DB
+     * transaction open across slow GitHub HTTP calls; if a concurrent refresh tried to
+     * update the same repository_connections row it would block on the row lock and hit
+     * the database statement_timeout. Taking this lock BEFORE opening a transaction means
+     * only one sync mutates the mirror at a time, so no row-lock wait can time out.
+     */
+    private final ReentrantLock syncLock = new ReentrantLock(true);
 
     public GithubSyncService(
             GithubInstallationRepository installationRepository,
@@ -47,13 +60,24 @@ public class GithubSyncService {
             GithubPullRequestRepository pullRequestRepository,
             GithubCommitRepository commitRepository,
             GithubClient githubClient,
-            RealtimeBroadcaster realtimeBroadcaster) {
+            RealtimeBroadcaster realtimeBroadcaster,
+            PlatformTransactionManager transactionManager) {
         this.installationRepository = installationRepository;
         this.repositoryRepository = repositoryRepository;
         this.pullRequestRepository = pullRequestRepository;
         this.commitRepository = commitRepository;
         this.githubClient = githubClient;
         this.realtimeBroadcaster = realtimeBroadcaster;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
+    }
+
+    private <T> T withSyncLock(java.util.function.Supplier<T> action) {
+        syncLock.lock();
+        try {
+            return action.get();
+        } finally {
+            syncLock.unlock();
+        }
     }
 
     // ------------------------------------------------------------------
@@ -154,7 +178,7 @@ public class GithubSyncService {
                             () -> repositoryRepository.save(connection));
         }
         // Remove repo connections the installation no longer grants access to.
-        // Safety: only prune when the live list is non-empty â€” an empty or failed
+        // Safety: only prune when the live list is non-empty - an empty or failed
         // response must never wipe the mirror (2026-08-13: wiped 29 repos when
         // GitHub returned a single repo).
         if (!repos.isEmpty()) {
@@ -226,54 +250,59 @@ public class GithubSyncService {
     // ------------------------------------------------------------------
 
     /** Pulls all repos + latest PRs/commits for one installation from the GitHub API. */
-    @Transactional
     public SyncResult syncInstallation(Long installationId) {
-        GithubInstallation installation = installationRepository
-                .findByInstallationId(installationId)
-                .orElseThrow(() -> new GithubException("Installation not found: " + installationId));
-
-        try {
-            syncInstallationRepositories(installation);
-        } catch (GithubException e) {
-            if (!isNotInstalled(e)) {
-                throw e;
-            }
-            // Installation died (app reinstalled) â€” reconcile and retry once.
-            discoverAndSyncInstallations();
-            installation = installationRepository.findByInstallationId(installationId)
+        return withSyncLock(() -> {
+            GithubInstallation installation = installationRepository
+                    .findByInstallationId(installationId)
                     .orElseThrow(() -> new GithubException("Installation not found: " + installationId));
-            syncInstallationRepositories(installation);
-        }
+
+            try {
+                transactionTemplate.executeWithoutResult(status -> syncInstallationRepositories(installation));
+            } catch (GithubException e) {
+                if (!isNotInstalled(e)) {
+                    throw e;
+                }
+                // Installation died (app reinstalled) - reconcile and retry once.
+                transactionTemplate.executeWithoutResult(status -> discoverAndSyncInstallations());
+                GithubInstallation reconciled = installationRepository.findByInstallationId(installationId)
+                        .orElseThrow(() -> new GithubException("Installation not found: " + installationId));
+                transactionTemplate.executeWithoutResult(status -> syncInstallationRepositories(reconciled));
+                return syncPrsAndCommits(reconciled);
+            }
+            return syncPrsAndCommits(installation);
+        });
+    }
+
+    /** Syncs PRs + commits for every repo under one installation, one short transaction per repo. */
+    private SyncResult syncPrsAndCommits(GithubInstallation installation) {
+        List<String> fullNames = transactionTemplate.execute(status ->
+                repositoryRepository.findByInstallation(installation).stream()
+                        .map(RepositoryConnection::getFullName)
+                        .toList());
 
         int prs = 0;
         int commits = 0;
-        // Per-repo resilience: an empty repository (GitHub 409 "Git Repository is
-        // empty") or any single repo failure must NOT roll back the whole
-        // installation sync - the mirror rows from syncInstallationRepositories
-        // are part of this transaction and would otherwise vanish.
-        for (RepositoryConnection repo : repositoryRepository.findByInstallation(installation)) {
+        // Per-repo resilience: one empty/broken repo must NOT roll back the whole sync.
+        for (String fullName : fullNames) {
             try {
-                prs += syncPullRequests(repo.getFullName());
+                prs += transactionTemplate.execute(status -> syncPullRequests(fullName));
             } catch (GithubException e) {
-                log.warn("PR sync skipped for {}: {}", repo.getFullName(), e.getMessage());
+                log.warn("PR sync skipped for {}: {}", fullName, e.getMessage());
             }
             try {
-                commits += syncCommits(repo.getFullName());
+                commits += transactionTemplate.execute(status -> syncCommits(fullName));
             } catch (GithubException e) {
-                log.warn("Commit sync skipped for {}: {}", repo.getFullName(), e.getMessage());
+                log.warn("Commit sync skipped for {}: {}", fullName, e.getMessage());
             }
         }
-        return new SyncResult(repoCount(repositoryRepository.findByInstallation(installation)), prs, commits);
+        return new SyncResult(fullNames.size(), prs, commits);
     }
 
     public record SyncResult(int repositories, int pullRequests, int commits) {}
 
-    /** Refreshes one repo's PRs. Takes a full name so the entity is re-fetched inside the
-     * transaction Ã¢â‚¬â€ a caller-supplied (detached) entity would fail on its lazy installation proxy. */
     /** Refreshes ONE repo's metadata (permissions/default branch) from GitHub. */
-    @Transactional
     public int syncRepositoryMetadata(String repoFullName) {
-        return withLiveRepo(repoFullName, repo -> {
+        return withSyncLock(() -> transactionTemplate.execute(status -> withLiveRepo(repoFullName, repo -> {
             Map<String, Object> payload = githubClient.getRepository(
                     repo.getInstallation().getInstallationId(), repo.getOwner(), repo.getName());
             RepositoryConnection fresh = GithubMappings.repoFromPayload(payload, repo.getInstallation());
@@ -283,7 +312,7 @@ public class GithubSyncService {
             repo.setSyncedAt(java.time.LocalDateTime.now());
             repositoryRepository.save(repo);
             return 1;
-        });
+        })));
     }
 
     @Transactional
@@ -330,7 +359,7 @@ public class GithubSyncService {
     }
 
     /** Runs a repo-sync action, retrying once after installation reconciliation when
-     * GitHub reports the installation gone (404 on token mint â€” e.g. app reinstall). */
+     * GitHub reports the installation gone (404 on token mint - e.g. app reinstall). */
     private int withLiveRepo(String repoFullName, Function<RepositoryConnection, Integer> action) {
         RepositoryConnection repo = repositoryRepository.findByFullName(repoFullName)
                 .orElseThrow(() -> new GithubException("Repository not connected: " + repoFullName));
@@ -352,10 +381,6 @@ public class GithubSyncService {
     }
 
     // ------------------------------------------------------------------
-
-    private int repoCount(List<RepositoryConnection> repos) {
-        return repos.size();
-    }
 
     private void broadcast(String repoFullName, String type, Object detail, Object state) {
         try {

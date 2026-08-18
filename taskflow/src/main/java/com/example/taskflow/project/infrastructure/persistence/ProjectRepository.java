@@ -19,6 +19,10 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
 
     List<Project> findByTeamId(Long teamId);
 
+    /** Resolves the team a project belongs to (null when the project has no team). */
+    @Query("SELECT p.team.id FROM Project p WHERE p.id = :id")
+    Long findTeamIdById(@Param("id") Long id);
+
     @Query("SELECT p FROM Project p WHERE p.scope = com.example.taskflow.project.domain.ProjectScope.PERSONAL AND (p.createdBy.id = :userId OR p.ownerUser.id = :userId) AND p.deleted = false AND p.organization IS NULL AND p.crew IS NULL")
     List<Project> findPersonalProjects(@Param("userId") Long userId);
 

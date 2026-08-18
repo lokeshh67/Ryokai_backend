@@ -7,6 +7,8 @@ import com.example.taskflow.organization.rbac.domain.UserPermissionOverride;
 import com.example.taskflow.organization.rbac.infrastructure.persistence.RolePermissionScopeRepository;
 import com.example.taskflow.organization.rbac.infrastructure.persistence.ResourceAssignmentRepository;
 import com.example.taskflow.organization.rbac.infrastructure.persistence.UserPermissionOverrideRepository;
+import com.example.taskflow.organization.rbac.domain.ResourceAssignment;
+import com.example.taskflow.project.infrastructure.persistence.ProjectRepository;
 import com.example.taskflow.security.PermissionCode;
 import com.example.taskflow.security.PermissionImplications;
 import com.example.taskflow.security.ScopeType;
@@ -30,15 +32,18 @@ public class RBACAuthorizerImpl implements RBACAuthorizer {
     private final UserPermissionOverrideRepository overrideRepository;
     private final RolePermissionScopeRepository rpsRepository;
     private final ResourceAssignmentRepository resourceAssignmentRepository;
+    private final ProjectRepository projectRepository;
 
     public RBACAuthorizerImpl(OrganizationMembershipRepository membershipRepository,
                               UserPermissionOverrideRepository overrideRepository,
                               RolePermissionScopeRepository rpsRepository,
-                              ResourceAssignmentRepository resourceAssignmentRepository) {
+                              ResourceAssignmentRepository resourceAssignmentRepository,
+                              ProjectRepository projectRepository) {
         this.membershipRepository = membershipRepository;
         this.overrideRepository = overrideRepository;
         this.rpsRepository = rpsRepository;
         this.resourceAssignmentRepository = resourceAssignmentRepository;
+        this.projectRepository = projectRepository;
     }
 
     @Override
@@ -130,30 +135,9 @@ public class RBACAuthorizerImpl implements RBACAuthorizer {
                     continue; // This grant requires resource assignment but none exist; check next grant.
                 }
 
-                Long targetId = null;
-                String expectedResourceType = requiredScope != null ? requiredScope.name() : "";
-                if (requiredScope == ScopeType.ORGANIZATION) {
-                    targetId = extractOrganizationId(request);
-                } else if (requiredScope == ScopeType.TEAM) {
-                    targetId = extractIdFromContext(request, "teamId");
-                } else if (requiredScope == ScopeType.PROJECT) {
-                    targetId = extractIdFromContext(request, "projectId");
-                } else if (requiredScope == ScopeType.OWN) {
-                    targetId = extractIdFromContext(request, "userId"); 
-                }
-
-                if (targetId == null && request.getResourceId() != null) {
-                    targetId = request.getResourceId();
-                }
-                if (expectedResourceType == null || expectedResourceType.isEmpty() || "NONE".equals(expectedResourceType)) {
-                    expectedResourceType = request.getResourceType();
-                }
-                
-                if (targetId != null) {
-                    for (com.example.taskflow.organization.rbac.domain.ResourceAssignment ra : assignments) {
-                        if (ra.getResourceId().equals(targetId) && (ra.getResourceType() == null || ra.getResourceType().equalsIgnoreCase(expectedResourceType) || (request.getResourceType() != null && ra.getResourceType().equalsIgnoreCase(request.getResourceType())))) {
-                            return AuthorizationDecision.allow("RBAC", "RBAC Role grants permission and matching resource assignment");
-                        }
+                for (com.example.taskflow.organization.rbac.domain.ResourceAssignment ra : assignments) {
+                    if (assignmentMatches(request, requiredScope, ra)) {
+                        return AuthorizationDecision.allow("RBAC", "RBAC Role grants permission and matching resource assignment");
                     }
                 }
                 
@@ -170,6 +154,59 @@ public class RBACAuthorizerImpl implements RBACAuthorizer {
             return org.springframework.util.NumberUtils.convertNumberToTargetClass(number, Long.class);
         }
         return null;
+    }
+
+    /**
+     * Resolves whether a resource assignment (e.g. TEAM/1, PROJECT/3) actually covers
+     * the resource being accessed. The key hierarchy rule: a TEAM-scoped assignment
+     * authorizes every resource that lives inside that team (e.g. viewing a project
+     * that belongs to team 1), not just the team itself. Without this, a team-scoped
+     * grant could never match a project request and every project in the team was
+     * denied with "insufficient scope or missing resource assignment".
+     */
+    private boolean assignmentMatches(AuthorizationRequest request, ScopeType requiredScope,
+                                      ResourceAssignment ra) {
+        if (ra.getResourceId() == null) {
+            return false;
+        }
+        String resType = ra.getResourceType() != null ? ra.getResourceType().toUpperCase() : "";
+
+        if ("TEAM".equals(resType)) {
+            Long teamId = null;
+            if (requiredScope == ScopeType.TEAM) {
+                teamId = extractIdFromContext(request, "teamId");
+            } else if (requiredScope == ScopeType.PROJECT) {
+                Long projectId = extractIdFromContext(request, "projectId");
+                teamId = projectId != null ? projectRepository.findTeamIdById(projectId) : null;
+            } else {
+                return false;
+            }
+            return teamId != null && teamId.equals(ra.getResourceId());
+        }
+
+        if ("PROJECT".equals(resType)) {
+            if (requiredScope == ScopeType.PROJECT) {
+                Long projectId = extractIdFromContext(request, "projectId");
+                return projectId != null && projectId.equals(ra.getResourceId());
+            }
+            return false;
+        }
+
+        // OWN / ORGANIZATION / unknown: match the directly-extracted id.
+        Long targetId = null;
+        if (requiredScope == ScopeType.OWN) {
+            targetId = extractIdFromContext(request, "userId");
+        } else if (requiredScope == ScopeType.TEAM) {
+            targetId = extractIdFromContext(request, "teamId");
+        } else if (requiredScope == ScopeType.PROJECT) {
+            targetId = extractIdFromContext(request, "projectId");
+        } else if (requiredScope == ScopeType.ORGANIZATION) {
+            targetId = extractOrganizationId(request);
+        }
+        if (targetId == null && request.getResourceId() != null) {
+            targetId = request.getResourceId();
+        }
+        return targetId != null && targetId.equals(ra.getResourceId());
     }
 
     private Set<PermissionCode> findSatisfyingPermissions(PermissionCode required) {
