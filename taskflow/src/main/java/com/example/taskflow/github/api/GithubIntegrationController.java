@@ -163,13 +163,25 @@ public class GithubIntegrationController {
     }
 
     @GetMapping("/installations")
-    public List<InstallationDTO> installations() {
+    public List<InstallationDTO> installations(@AuthenticationPrincipal UserDetails userDetails) {
+        User user = currentUser(userDetails);
+        var connection = accessService.connectionFor(user);
+        if (connection.isEmpty()) {
+            return List.of();
+        }
+        String githubLogin = connection.get().getGithubLogin();
+
         // Always reconcile against GitHub: prunes dead installations, re-maps
         // connections to a same-account reinstall, and picks up new installs.
         List<GithubInstallation> list = properties.isAppConfigured()
                 ? syncService.discoverAndSyncInstallations()
                 : installationRepository.findAll();
+
+        // Scope to the current user's GitHub identity — installations are per-user,
+        // not workspace-global. A user only sees installations on their own GitHub
+        // account (the app installation proves ownership).
         return list.stream()
+                .filter(i -> githubLogin.equalsIgnoreCase(i.getAccountLogin()))
                 .map(i -> new InstallationDTO(
                         i.getInstallationId(),
                         i.getAccountType(),
@@ -179,7 +191,20 @@ public class GithubIntegrationController {
     }
 
     @PostMapping("/installations/{installationId}/sync")
-    public SyncResultDTO syncInstallation(@PathVariable Long installationId) {
+    public SyncResultDTO syncInstallation(
+            @PathVariable Long installationId,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        User user = currentUser(userDetails);
+        var connection = accessService.connectionFor(user);
+        if (connection.isEmpty()) {
+            throw new GithubException("Connect your GitHub account to sync installations");
+        }
+        String githubLogin = connection.get().getGithubLogin();
+        GithubInstallation installation = installationRepository.findByInstallationId(installationId)
+                .orElseThrow(() -> new GithubException("Installation not found: " + installationId));
+        if (!githubLogin.equalsIgnoreCase(installation.getAccountLogin())) {
+            throw new GithubException("You don't have access to this installation");
+        }
         GithubSyncService.SyncResult result = syncService.syncInstallation(installationId);
         return new SyncResultDTO(result.repositories(), result.pullRequests(), result.commits());
     }
@@ -195,10 +220,22 @@ public class GithubIntegrationController {
      * since a large mirror takes time; it is a manual, user-initiated action.
      */
     @PostMapping("/repos/sync")
-    public SyncResultDTO syncAllRepositories() {
+    public SyncResultDTO syncAllRepositories(@AuthenticationPrincipal UserDetails userDetails) {
+        User user = currentUser(userDetails);
+        var connection = accessService.connectionFor(user);
+        if (connection.isEmpty()) {
+            return new SyncResultDTO(0, 0, 0);
+        }
+        String githubLogin = connection.get().getGithubLogin();
+
         List<GithubInstallation> installations = properties.isAppConfigured()
                 ? syncService.discoverAndSyncInstallations()
                 : installationRepository.findAll();
+        // Scope to the current user's installations only — never sync another
+        // user's GitHub data into the mirror.
+        installations = installations.stream()
+                .filter(i -> githubLogin.equalsIgnoreCase(i.getAccountLogin()))
+                .toList();
         int repos = 0;
         int prs = 0;
         int commits = 0;
