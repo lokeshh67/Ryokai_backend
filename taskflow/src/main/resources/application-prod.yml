@@ -1,21 +1,54 @@
+server:
+  port: ${PORT:8080}
+
 spring:
   datasource:
     url: ${DB_URL}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
-    
+
   jpa:
     hibernate:
       ddl-auto: validate
     show-sql: false
 
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 50MB
+
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          ssl:
+            enable: ${MAIL_SMTP_SSL:false}
+          starttls:
+            enable: ${MAIL_SMTP_STARTTLS:true}
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
+
 jwt:
   secret: ${JWT_SECRET}
   refreshSecret: ${JWT_REFRESH_SECRET}
 
-
-  frontend-url: ${APP_FRONTEND_URL:https://taskflow.example.com}
+app:
+  frontend-url: ${FRONTEND_URL:}
   email:
-    from: ${APP_EMAIL_FROM:noreply@taskflow.example.com}
-    smtp-host: ${APP_EMAIL_SMTP_HOST:}
-    smtp-port: ${APP_EMAIL_SMTP_PORT:587}
+    enabled: ${EMAIL_ENABLED:}
+    from: ${EMAIL_FROM:}
+  storage:
+    provider: ${STORAGE_PROVIDER:}
+    bucket: ${STORAGE_BUCKET:}
+    endpoint: ${STORAGE_ENDPOINT:}
+    region: ${STORAGE_REGION:}
+    access-key: ${STORAGE_ACCESS_KEY:}
+    secret-key: ${STORAGE_SECRET_KEY:}
+    public-base-url: ${STORAGE_PUBLIC_BASE_URL:}
+    local-dir: ${STORAGE_LOCAL_DIR:./storage}

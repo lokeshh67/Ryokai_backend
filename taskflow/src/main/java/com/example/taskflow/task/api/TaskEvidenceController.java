@@ -9,6 +9,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
 
 import com.example.taskflow.user.domain.User;
@@ -17,6 +18,8 @@ import com.example.taskflow.task.api.request.TaskEvidenceRequestDTO;
 import com.example.taskflow.task.api.response.ImageUploadResponseDTO;
 import com.example.taskflow.task.application.command.TaskEvidenceService;
 import com.example.taskflow.user.application.UserService;
+import com.example.taskflow.integration.storage.FileStorageService;
+import com.example.taskflow.integration.storage.StoredFile;
 
 @RestController
 @RequestMapping(value = "/api/v1/tasks", produces = org.springframework.http.MediaType.APPLICATION_JSON_VALUE)
@@ -25,12 +28,15 @@ public class TaskEvidenceController {
 
     private final TaskEvidenceService taskEvidenceService;
     private final UserService userService;
+    private final FileStorageService fileStorageService;
 
     public TaskEvidenceController(
             TaskEvidenceService taskEvidenceService,
-            UserService userService) {
+            UserService userService,
+            FileStorageService fileStorageService) {
         this.taskEvidenceService = taskEvidenceService;
         this.userService = userService;
+        this.fileStorageService = fileStorageService;
     }
 
     // Helper to get currently logged-in user securely
@@ -70,12 +76,13 @@ public class TaskEvidenceController {
     @PreAuthorize("hasPermission(#taskId, 'Task', 'TASK_UPDATE')")
     public ResponseEntity<ImageUploadResponseDTO> uploadEvidenceImage(
             @PathVariable @Min(1) Long taskId,
-            @RequestParam("file") org.springframework.web.multipart.MultipartFile file,
+            @RequestParam("file") MultipartFile file,
             @AuthenticationPrincipal UserDetails userDetails) {
-        // Just return a dummy URL for now or store it locally.
-        // We will mock this to return an image key for now.
-        String imageKey = "mock_uploaded_image_key_" + System.currentTimeMillis() + "_" + file.getOriginalFilename();
-        ImageUploadResponseDTO response = new ImageUploadResponseDTO(imageKey, file.getOriginalFilename(), "SUCCESS");
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("Uploaded file is empty");
+        }
+        StoredFile stored = fileStorageService.store("evidence/" + taskId, file);
+        ImageUploadResponseDTO response = new ImageUploadResponseDTO(stored.key(), stored.originalFilename(), "SUCCESS");
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 }

@@ -5,6 +5,7 @@ import com.example.taskflow.crew.dto.CrewRepoShareDTO;
 import com.example.taskflow.crew.dto.RepoInvitationDTO;
 import com.example.taskflow.crew.infrastructure.persistence.CrewMemberRepository;
 import com.example.taskflow.crew.infrastructure.persistence.CrewRepoShareRepository;
+import com.example.taskflow.crew.infrastructure.persistence.CrewRepository;
 import com.example.taskflow.github.application.GithubClient;
 import com.example.taskflow.github.application.GithubException;
 import com.example.taskflow.github.application.GithubUserAccessService;
@@ -37,6 +38,7 @@ public class CrewGithubService {
     private static final Logger log = LoggerFactory.getLogger(CrewGithubService.class);
 
     private final CrewMemberRepository crewMemberRepository;
+    private final CrewRepository crewRepository;
     private final ProjectRepository projectRepository;
     private final ProjectRepositoryLinkRepository projectLinkRepository;
     private final CrewRepoShareRepository shareRepository;
@@ -49,6 +51,7 @@ public class CrewGithubService {
 
     public CrewGithubService(
             CrewMemberRepository crewMemberRepository,
+            CrewRepository crewRepository,
             ProjectRepository projectRepository,
             ProjectRepositoryLinkRepository projectLinkRepository,
             CrewRepoShareRepository shareRepository,
@@ -59,6 +62,7 @@ public class CrewGithubService {
             GithubUserAccessService accessService,
             UserRepository userRepository) {
         this.crewMemberRepository = crewMemberRepository;
+        this.crewRepository = crewRepository;
         this.projectRepository = projectRepository;
         this.projectLinkRepository = projectLinkRepository;
         this.shareRepository = shareRepository;
@@ -114,7 +118,15 @@ public class CrewGithubService {
         return toShareDto(shareRepository.findByProjectIdAndRepoFullName(projectId, fullName).orElseThrow());
     }
 
-    /** Removes a share. The repo owner, the project creator, or a super admin may unshare. */
+    /**
+     * Removes a share. Ownership rules (per the crew collaboration model):
+     * <ul>
+     *   <li>the repo owner (who shared it) can unshare their own repo;</li>
+     *   <li>the crew creator can unshare ANY repo shared into their crew's projects;</li>
+     *   <li>the project creator can unshare repos from their own project;</li>
+     *   <li>super admin can unshare anything.</li>
+     * </ul>
+     */
     @Transactional
     public void unshareRepo(Long crewId, Long projectId, String repoFullName, User currentUser) {
         requireCrewMember(crewId, currentUser);
@@ -122,15 +134,17 @@ public class CrewGithubService {
             throw new IllegalArgumentException("repoFullName is required");
         }
         Project project = requireProject(projectId);
+        boolean isCrewCreator = crewRepository.findById(crewId)
+                .map(c -> c.getCreator() != null && c.getCreator().getId().equals(currentUser.getId()))
+                .orElse(false);
         shareRepository.findByProjectIdAndRepoFullName(projectId, repoFullName.trim())
                 .ifPresent(share -> {
                     boolean isProjectCreator = project.getCreatedBy() != null
                             && project.getCreatedBy().getId().equals(currentUser.getId());
-                    if (!share.getOwnerUserId().equals(currentUser.getId())
-                            && !currentUser.isSuperAdmin()
-                            && !isProjectCreator) {
+                    boolean isRepoOwner = share.getOwnerUserId().equals(currentUser.getId());
+                    if (!isRepoOwner && !isProjectCreator && !isCrewCreator && !currentUser.isSuperAdmin()) {
                         throw new IllegalArgumentException(
-                                "Only the repo owner or project creator can unshare this repository");
+                                "Only the repo owner, project creator, or crew creator can unshare this repository");
                     }
                     shareRepository.delete(share);
                 });
@@ -162,8 +176,11 @@ public class CrewGithubService {
         CrewRepoShare share = shareRepository.findByProjectIdAndRepoFullName(projectId, fullName)
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Repository is not shared into this project: " + fullName));
-        if (!share.getOwnerUserId().equals(currentUser.getId()) && !currentUser.isSuperAdmin()) {
-            throw new IllegalArgumentException("Only the repo owner can invite collaborators");
+        boolean isRepoOwner = share.getOwnerUserId().equals(currentUser.getId());
+        boolean isProjectCreator = project.getCreatedBy() != null
+                && project.getCreatedBy().getId().equals(currentUser.getId());
+        if (!isRepoOwner && !isProjectCreator && !currentUser.isSuperAdmin()) {
+            throw new IllegalArgumentException("Only the repo owner or project creator can invite collaborators");
         }
         // The invitee must actually have access to this project (collaborator or crew member).
         boolean inviteeHasProjectAccess = project.getCollaborators() != null
@@ -243,8 +260,9 @@ public class CrewGithubService {
 
     /**
      * Repo owner removes a collaborator from their shared repo (GitHub API) and records
-     * the removal on the invitation row (status REMOVED). The owner is the member who
-     * shared the repo - only they (or a super admin) can revoke their own collaborator.
+     * the removal on the invitation row (status REMOVED). Ownership rules: the repo
+     * owner (who shared the repo), the project creator, or a super admin may revoke a
+     * collaborator - ownership grants deletion/removal rights.
      */
     @Transactional
     public RepoInvitationDTO removeCollaborator(
@@ -254,11 +272,15 @@ public class CrewGithubService {
             throw new IllegalArgumentException("repoFullName and inviteeUserId are required");
         }
         String fullName = repoFullName.trim();
+        Project project = requireProject(projectId);
+        boolean isProjectCreator = project.getCreatedBy() != null
+                && project.getCreatedBy().getId().equals(currentUser.getId());
         CrewRepoShare share = shareRepository.findByProjectIdAndRepoFullName(projectId, fullName)
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Repository is not shared into this project: " + fullName));
-        if (!share.getOwnerUserId().equals(currentUser.getId()) && !currentUser.isSuperAdmin()) {
-            throw new IllegalArgumentException("Only the repo owner can remove collaborators");
+        boolean isRepoOwner = share.getOwnerUserId().equals(currentUser.getId());
+        if (!isRepoOwner && !isProjectCreator && !currentUser.isSuperAdmin()) {
+            throw new IllegalArgumentException("Only the repo owner or project creator can remove collaborators");
         }
         RepoInvitation invitation = invitationRepository
                 .findByProjectIdAndRepoFullNameAndInviteeUserId(projectId, fullName, inviteeUserId)

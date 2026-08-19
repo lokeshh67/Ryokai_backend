@@ -1,0 +1,36 @@
+# Build artifacts — never ship stale compiled output
+target/
+*.class
+
+# Secrets — MUST NOT be baked into the image
+.env
+.env.*
+!.env.example
+
+# VCS
+.git
+.gitignore
+.gitattributes
+
+# IDE / OS noise
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local runtime data & logs
+logs/
+storage/
+*.log
+application.log
+
+# Docs & deploy-only files not needed at build time
+docs/
+README.md
+DEPLOY.md
+render.yaml
+docker-compose.yml
+Dockerfile
+.dockerignore
+swagger.json
