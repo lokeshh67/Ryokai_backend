@@ -29,7 +29,7 @@ public class EmailService {
     @Value("${app.email.enabled:false}")
     private boolean emailEnabled;
 
-    @Value("${app.email.from:noreply@taskflow.local}")
+    @Value("${app.email.from:noreply@ryokai.local}")
     private String fromAddress;
 
     @Value("${app.frontend-url:http://localhost:5173}")
@@ -78,7 +78,7 @@ public class EmailService {
     @Async("emailExecutor")
     public void sendPasswordResetEmail(String toEmail, String toName, String resetLink) {
         if (!emailEnabled) {
-            log.info("Email disabled. Would have sent password reset to {}", toEmail);
+            log.info("[DEV] Email disabled. Password reset link for {}: {}", toEmail, resetLink);
             return;
         }
         try {
@@ -89,7 +89,7 @@ public class EmailService {
             ctx.setVariable("frontendUrl", frontendUrl);
 
             String html = templateEngine.process("email/password-reset", ctx);
-            sendHtmlEmail(toEmail, "TaskFlow  -  Reset your password", html);
+            sendHtmlEmail(toEmail, "Ryokai  -  Reset your password", html);
         } catch (Exception e) {
             log.error("SMTP failure: Failed to send password reset email to {}", toEmail, e);
             throw new RuntimeException("SMTP failure", e);
@@ -99,7 +99,7 @@ public class EmailService {
     @Async("emailExecutor")
     public void sendEmailVerification(String toEmail, String toName, String token) {
         if (!emailEnabled) {
-            log.info("Email disabled. Would have sent verification email to {}", toEmail);
+            log.info("[DEV] Email disabled. Verification link for {}: {}/verify-email?token={}", toEmail, frontendUrl, token);
             return;
         }
         try {
@@ -108,7 +108,7 @@ public class EmailService {
             ctx.setVariable("verifyLink", frontendUrl + "/verify-email?token=" + token);
 
             String html = templateEngine.process("email/verify-email", ctx);
-            sendHtmlEmail(toEmail, "TaskFlow  -  Verify your email", html);
+            sendHtmlEmail(toEmail, "Ryokai  -  Verify your email", html);
         } catch (Exception e) {
             log.error("SMTP failure: Failed to send verification email to {}", toEmail, e);
         }
@@ -124,7 +124,7 @@ public class EmailService {
             ctx.setVariable("ipAddress", ipAddress);
 
             String html = templateEngine.process("email/password-changed", ctx);
-            sendHtmlEmail(toEmail, "TaskFlow  -  Password Changed", html);
+            sendHtmlEmail(toEmail, "Ryokai  -  Password Changed", html);
         } catch (Exception e) {
             log.error("SMTP failure: Failed to send password changed email to {}", toEmail, e);
             throw new RuntimeException("SMTP failure", e);
@@ -153,7 +153,7 @@ public class EmailService {
             ctx.setVariable("dueDate", dueDate);
 
             String html = templateEngine.process("email/task-assigned", ctx);
-            sendHtmlEmail(toEmail, "TaskFlow  -  New Task Assigned", html);
+            sendHtmlEmail(toEmail, "Ryokai  -  New Task Assigned", html);
         } catch (Exception e) {
             log.error("Failed to send task assignment email to {}", toEmail, e);
         }
@@ -177,7 +177,7 @@ public class EmailService {
             ctx.setVariable("reason", reason);
 
             String html = templateEngine.process("email/task-reviewed", ctx);
-            sendHtmlEmail(toEmail, "TaskFlow  -  Task Review " + status, html);
+            sendHtmlEmail(toEmail, "Ryokai  -  Task Review " + status, html);
         } catch (Exception e) {
             log.error("Failed to send task review email to {}", toEmail, e);
         }
@@ -200,7 +200,7 @@ public class EmailService {
             ctx.setVariable("hoursUntilDue", hoursUntilDue);
 
             String html = templateEngine.process("email/due-date-reminder", ctx);
-            sendHtmlEmail(toEmail, "TaskFlow  -  Task Due Soon Reminder", html);
+            sendHtmlEmail(toEmail, "Ryokai  -  Task Due Soon Reminder", html);
         } catch (Exception e) {
             log.error("Failed to send due date reminder email to {}", toEmail, e);
         }
@@ -222,7 +222,7 @@ public class EmailService {
             ctx.setVariable("requestUrl", frontendUrl + "/org/leave-requests?id=" + requestId);
 
             String html = templateEngine.process("email/leave-request", ctx);
-            sendHtmlEmail(toEmail, "TaskFlow  -  Leave Request from " + userName, html);
+            sendHtmlEmail(toEmail, "Ryokai  -  Leave Request from " + userName, html);
         } catch (Exception e) {
             log.error("Failed to send leave request email to {}", toEmail, e);
         }
@@ -232,7 +232,7 @@ public class EmailService {
         MimeMessage msg = mailSender.createMimeMessage();
         MimeMessageHelper helper = new MimeMessageHelper(msg, true, "UTF-8");
         helper.setFrom(fromAddress);
-        helper.setReplyTo("no-reply@taskflow.local");
+        helper.setReplyTo("no-reply@ryokai.local");
         helper.setTo(to);
         helper.setSubject(subject);
         helper.setText(htmlBody, true);

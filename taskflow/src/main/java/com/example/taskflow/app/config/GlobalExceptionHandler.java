@@ -106,6 +106,11 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(createErrorResponse(HttpStatus.CONFLICT, "Conflict", ex.getMessage(), "USERNAME_CONFLICT", request), HttpStatus.CONFLICT);
     }
 
+    @ExceptionHandler(com.example.taskflow.user.exception.EmailConflictException.class)
+    public ResponseEntity<Object> handleEmailConflictException(com.example.taskflow.user.exception.EmailConflictException ex, HttpServletRequest request) {
+        return new ResponseEntity<>(createErrorResponse(HttpStatus.CONFLICT, "Conflict", ex.getMessage(), "EMAIL_CONFLICT", request), HttpStatus.CONFLICT);
+    }
+
     @ExceptionHandler(com.example.taskflow.task.exception.TaskNotFoundException.class)
     public ResponseEntity<Object> handleTaskNotFoundException(com.example.taskflow.task.exception.TaskNotFoundException ex, HttpServletRequest request) {
         return new ResponseEntity<>(createErrorResponse(HttpStatus.NOT_FOUND, "Not Found", ex.getMessage(), "TASK_NOT_FOUND", request), HttpStatus.NOT_FOUND);

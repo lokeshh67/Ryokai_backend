@@ -89,6 +89,9 @@ public class DataSeeder {
             User user = new User();
             user.setUsername(username);
             user.setPassword(passwordEncoder.encode(password));
+            // Seeded/bootstrap accounts (e.g. Super Admin) are system-created and
+            // must not be blocked by the email-verification login gate.
+            user.setEmailVerified(true);
 
             if (roleName != null) {
                 Role role = roleRepository.findByName(roleName).orElse(null);

@@ -1,6 +1,6 @@
 package com.example.taskflow.identity.application;
 
-import java.util.UUID;
+import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -11,9 +11,8 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import com.example.taskflow.user.domain.User;
-import com.example.taskflow.identity.dto.JwtResponseDTO;
 import com.example.taskflow.identity.dto.RegisterRequestDTO;
-import com.example.taskflow.user.dto.UserResponseDTO;
+import com.example.taskflow.user.exception.EmailConflictException;
 import com.example.taskflow.user.exception.UsernameConflictException;
 import com.example.taskflow.user.infrastructure.persistence.UserRepository;
 import com.example.taskflow.security.jwt.JwtUtil;
@@ -33,25 +32,26 @@ public class AuthServiceImpl implements AuthService {
     private final PasswordEncoder passwordEncoder;
     private final EmailService emailService;
     private final JwtUtil jwtUtil;
-    private final RefreshTokenService refreshTokenService;
     private final SecurityAuditService securityAuditService;
 
     public AuthServiceImpl(UserRepository userRepository, PasswordEncoder passwordEncoder,
-                       EmailService emailService, JwtUtil jwtUtil, RefreshTokenService refreshTokenService,
+                       EmailService emailService, JwtUtil jwtUtil,
                        SecurityAuditService securityAuditService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.emailService = emailService;
         this.jwtUtil = jwtUtil;
-        this.refreshTokenService = refreshTokenService;
         this.securityAuditService = securityAuditService;
     }
 
     @Override
     @Transactional
-    public JwtResponseDTO register(RegisterRequestDTO request, String deviceInfo, String ip) {
+    public Map<String, String> register(RegisterRequestDTO request, String deviceInfo, String ip) {
         if (userRepository.findByUsername(request.getUsername()).isPresent()) {
             throw new UsernameConflictException("Username already exists");
+        }
+        if (userRepository.findByEmail(request.getEmail()).isPresent()) {
+            throw new EmailConflictException("Email is already registered");
         }
 
         User newUser = new User();
@@ -76,18 +76,11 @@ public class AuthServiceImpl implements AuthService {
             log.error("Failed to send verification email during registration for {}", savedUser.getEmail(), e);
         }
 
-        String tokenId = UUID.randomUUID().toString();
-        String accessToken = jwtUtil.generateAccessToken(savedUser, tokenId);
-        String refreshToken = refreshTokenService.createRefreshChain(savedUser.getId(), deviceInfo, tokenId);
-        
         securityAuditService.record("REGISTER", savedUser.getId(), savedUser.getUsername(), ip, deviceInfo, null, true);
 
-        return new JwtResponseDTO(
-            accessToken,
-            refreshToken,
-            jwtUtil.getExpirationMs() / 1000,
-            jwtUtil.getRefreshExpirationMs() / 1000,
-            UserResponseDTO.from(savedUser)
+        return Map.of(
+                "message", "Registration successful. Please check your email to verify your account.",
+                "email", savedUser.getEmail()
         );
     }
 

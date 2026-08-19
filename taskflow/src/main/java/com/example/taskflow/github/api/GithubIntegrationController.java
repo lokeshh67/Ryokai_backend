@@ -169,7 +169,6 @@ public class GithubIntegrationController {
         if (connection.isEmpty()) {
             return List.of();
         }
-        String githubLogin = connection.get().getGithubLogin();
 
         // Always reconcile against GitHub: prunes dead installations, re-maps
         // connections to a same-account reinstall, and picks up new installs.
@@ -177,11 +176,13 @@ public class GithubIntegrationController {
                 ? syncService.discoverAndSyncInstallations()
                 : installationRepository.findAll();
 
-        // Scope to the current user's GitHub identity — installations are per-user,
-        // not workspace-global. A user only sees installations on their own GitHub
-        // account (the app installation proves ownership).
+        // Per-user scope: a user only sees installations on their OWN GitHub account
+        // (the app installation proves ownership). Never expose the whole workspace's
+        // installations to a single user - a user must not be able to enumerate every
+        // installation from the network tab.
+        String githubLogin = connection.get().getGithubLogin();
         return list.stream()
-                .filter(i -> githubLogin.equalsIgnoreCase(i.getAccountLogin()))
+                .filter(i -> githubLogin != null && githubLogin.equalsIgnoreCase(i.getAccountLogin()))
                 .map(i -> new InstallationDTO(
                         i.getInstallationId(),
                         i.getAccountType(),
@@ -202,7 +203,7 @@ public class GithubIntegrationController {
         String githubLogin = connection.get().getGithubLogin();
         GithubInstallation installation = installationRepository.findByInstallationId(installationId)
                 .orElseThrow(() -> new GithubException("Installation not found: " + installationId));
-        if (!githubLogin.equalsIgnoreCase(installation.getAccountLogin())) {
+        if (githubLogin == null || !githubLogin.equalsIgnoreCase(installation.getAccountLogin())) {
             throw new GithubException("You don't have access to this installation");
         }
         GithubSyncService.SyncResult result = syncService.syncInstallation(installationId);
@@ -226,15 +227,15 @@ public class GithubIntegrationController {
         if (connection.isEmpty()) {
             return new SyncResultDTO(0, 0, 0);
         }
-        String githubLogin = connection.get().getGithubLogin();
-
         List<GithubInstallation> installations = properties.isAppConfigured()
                 ? syncService.discoverAndSyncInstallations()
                 : installationRepository.findAll();
-        // Scope to the current user's installations only — never sync another
-        // user's GitHub data into the mirror.
+        // Per-user scope: sync only the current user's OWN installations (their
+        // personal GitHub App installation). Never sync another user's data into
+        // the mirror.
+        String githubLogin = connection.get().getGithubLogin();
         installations = installations.stream()
-                .filter(i -> githubLogin.equalsIgnoreCase(i.getAccountLogin()))
+                .filter(i -> githubLogin != null && githubLogin.equalsIgnoreCase(i.getAccountLogin()))
                 .toList();
         int repos = 0;
         int prs = 0;
@@ -539,6 +540,11 @@ public class GithubIntegrationController {
 
     @org.springframework.web.bind.annotation.ExceptionHandler(GithubException.class)
     public ResponseEntity<java.util.Map<String, String>> handleException(GithubException e) {
+        // GitHub failures map to 400/401 responses here, which otherwise leave no
+        // trace in the logs - log them so a frontend "Something went wrong" can be
+        // diagnosed from the backend side.
+        log.warn("GitHub integration error (status={}, code={}): {}",
+                e.getStatus(), e.getErrorCode(), e.getMessage());
         if (e.getStatus() == 401) {
             // 401 carries a machine-readable code set by the throwing site:
             //   github_reconnect_required - revoked OAuth grant (connection dropped)

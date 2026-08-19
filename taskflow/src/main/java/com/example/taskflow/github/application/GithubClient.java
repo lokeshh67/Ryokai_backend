@@ -43,7 +43,15 @@ public class GithubClient {
 
     public GithubClient(GithubAppJwtService appJwtService) {
         this.appJwtService = appJwtService;
-        this.restClient = RestClient.builder().build();
+        // Bound the HTTP client: without timeouts a slow or unreachable
+        // api.github.com hangs the backend request indefinitely, which the frontend
+        // then reports as a generic timeout. Fail fast so failures surface as an
+        // actionable GithubException instead.
+        org.springframework.http.client.SimpleClientHttpRequestFactory factory =
+                new org.springframework.http.client.SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(java.time.Duration.ofSeconds(10));
+        factory.setReadTimeout(java.time.Duration.ofSeconds(15));
+        this.restClient = RestClient.builder().requestFactory(factory).build();
     }
 
     /** Installation access token (1-hour lifetime, cached). Never exposed to the frontend. */

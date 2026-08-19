@@ -1,6 +1,8 @@
 package com.example.taskflow.identity.api;
 
 import java.time.Duration;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
@@ -217,6 +219,20 @@ public class AuthController {
         // The AuthenticationManager already loaded the user via UserDetailsService during authenticate().
         User user = userService.findByUsername(request.getUsername())
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
+
+        // Enforce email verification before issuing tokens: a user must verify
+        // their email before they can authenticate with username/password.
+        if (!user.isEmailVerified()) {
+            securityAuditService.record("LOGIN_FAILED", user.getId(), user.getUsername(), ip, deviceInfo, "Email not verified", false);
+            Map<String, Object> body = new HashMap<>();
+            body.put("code", "EMAIL_NOT_VERIFIED");
+            body.put("message", "Please verify your email address before signing in.");
+            if (user.getEmail() != null) {
+                body.put("email", user.getEmail());
+            }
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(body);
+        }
+
         String tokenId = UUID.randomUUID().toString();
         String accessToken = jwtUtil.generateAccessToken(user, tokenId);
         
@@ -254,7 +270,7 @@ public class AuthController {
                 .body(new MessageResponseDTO("Too many registration attempts. Please try again later."));
         }
 
-        JwtResponseDTO response = authService.register(request, deviceInfo, ip);
+        Map<String, String> response = authService.register(request, deviceInfo, ip);
         taskMetrics.recordRegistration();
 
         return ResponseEntity.status(HttpStatus.CREATED)

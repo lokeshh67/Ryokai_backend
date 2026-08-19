@@ -15,7 +15,18 @@ import java.util.Map;
  */
 final class GithubMappings {
 
+    private static final com.fasterxml.jackson.databind.ObjectMapper JSON =
+            new com.fasterxml.jackson.databind.ObjectMapper();
+
     private GithubMappings() {}
+
+    private static String toJson(Object o) {
+        try {
+            return JSON.writeValueAsString(o);
+        } catch (Exception e) {
+            return String.valueOf(o);
+        }
+    }
 
     static GithubInstallation installationFromPayload(Map<String, Object> installation) {
         GithubInstallation entity = new GithubInstallation();
@@ -38,7 +49,7 @@ final class GithubMappings {
         entity.setPrivateRepo(Boolean.TRUE.equals(repo.get("private")));
         entity.setDefaultBranch(repo.get("default_branch") != null ? String.valueOf(repo.get("default_branch")) : null);
         if (repo.get("permissions") instanceof Map<?, ?> perms) {
-            entity.setPermissionsJson(String.valueOf(perms));
+            entity.setPermissionsJson(toJson(perms));
         }
         entity.setSyncedAt(LocalDateTime.now());
         return entity;
