@@ -489,30 +489,6 @@ public class ProjectService {
      * orphaned-task-lifecycle invariant.
      */
     @Transactional
-    public ProjectResponseDTO unshareProjectFromCrew(Long projectId, User currentUser) {
-        Project project = projectRepository.findById(projectId)
-                .orElseThrow(() -> new RuntimeException("Project not found"));
-
-        if (!project.getCreatedBy().getId().equals(currentUser.getId())) {
-            throw new org.springframework.security.access.AccessDeniedException(
-                    "Only the project creator can unshare it from a crew.");
-        }
-
-        if (project.getCrew() == null && (project.getSharedCrews() == null || project.getSharedCrews().isEmpty())) {
-            throw new IllegalStateException("Project is not currently shared with a crew.");
-        }
-
-        // Decouple tasks from the project without deleting them or their crew scope.
-        taskRepository.detachProjectFromTasks(projectId);
-
-        project.setCrew(null);
-        if (project.getSharedCrews() != null) {
-            project.getSharedCrews().clear();
-        }
-        project.setCollaborators(new java.util.HashSet<>());
-
-        return toResponseDTO(projectRepository.save(project));
-    }
 
 
 

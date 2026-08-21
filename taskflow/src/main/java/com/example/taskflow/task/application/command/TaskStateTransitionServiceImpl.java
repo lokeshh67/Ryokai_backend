@@ -299,7 +299,11 @@ public class TaskStateTransitionServiceImpl implements TaskStateTransitionServic
         if (task.getAssignee() != null) {
             throw new IllegalStateException("This task is already claimed");
         }
-        if (task.getCrew().getMembers().stream().noneMatch(cm -> cm.getUser().getId().equals(user.getId()))) {
+        // Null-safe member check (F-015): crews with an uninitialized member
+        // collection must not NPE here — they simply have no members to match.
+        boolean isCrewMember = task.getCrew().getMembers() != null && task.getCrew().getMembers().stream()
+                .anyMatch(cm -> cm.getUser() != null && cm.getUser().getId().equals(user.getId()));
+        if (!isCrewMember && !user.isSuperAdmin()) {
             throw new UnauthorizedActionException("You must be a member of this crew to claim a task.");
         }
         // Crew project tasks: only the project creator / explicit collaborators

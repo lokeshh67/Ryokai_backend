@@ -127,6 +127,17 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
     @Query("SELECT t FROM Task t WHERE t.isPersonal = true AND t.creator = :user AND t.archived = false")
     Page<Task> findPersonalTasksStrict(@Param("user") User user, Pageable pageable);
 
+    /** F-011: scope-aware personal queries so pagination totals stay correct. */
+    @EntityGraph(attributePaths = {"assignee","creator","reviewer","org","team","project","crew"})
+    @Query("SELECT t FROM Task t WHERE t.isPersonal = true AND t.creator = :user AND t.archived = false AND t.assignee = :user")
+    Page<Task> findPersonalTasksByAssignee(@Param("user") User user, Pageable pageable);
+
+    /** F-011: personal tasks linked to a crew (direct) or a shared-crew project. */
+    @EntityGraph(attributePaths = {"assignee","creator","reviewer","org","team","project","crew"})
+    @Query("SELECT t FROM Task t WHERE t.isPersonal = true AND t.creator = :user AND t.archived = false " +
+            "AND (t.crew IS NOT NULL OR (t.project IS NOT NULL AND t.project.organization IS NULL AND t.project.sharedCrews IS NOT EMPTY))")
+    Page<Task> findPersonalTasksCrewLinked(@Param("user") User user, Pageable pageable);
+
     // Org-scoped count methods for DashboardQueryService (Fix #4)
     long countByOrgIdAndArchivedFalse(Long orgId);
 
@@ -144,6 +155,24 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
 
     @EntityGraph(attributePaths = {"assignee","creator","reviewer","org","team","project"})
     Page<Task> findByProjectId(Long projectId, Pageable pageable);
+
+    /**
+     * Mode-pure project board queries (F-011): the mode filter runs inside the
+     * database so page totals are correct and pages are never short. A crew-scoped
+     * project (own crew OR shared into crews) shows ONLY crew tasks; an org project
+     * shows only org tasks; a personal project shows only personal tasks.
+     */
+    @EntityGraph(attributePaths = {"assignee","creator","reviewer","org","team","project","crew"})
+    @Query("SELECT t FROM Task t WHERE t.project.id = :projectId AND t.crew IS NOT NULL AND t.archived = false")
+    Page<Task> findCrewTasksByProjectId(@Param("projectId") Long projectId, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"assignee","creator","reviewer","org","team","project","crew"})
+    @Query("SELECT t FROM Task t WHERE t.project.id = :projectId AND t.org IS NOT NULL AND t.archived = false")
+    Page<Task> findOrgTasksByProjectId(@Param("projectId") Long projectId, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"assignee","creator","reviewer","org","team","project","crew"})
+    @Query("SELECT t FROM Task t WHERE t.project.id = :projectId AND t.org IS NULL AND t.crew IS NULL AND t.team IS NULL AND t.archived = false")
+    Page<Task> findPersonalTasksByProjectId(@Param("projectId") Long projectId, Pageable pageable);
     
     // Team-scoped counts
     @Query("SELECT COUNT(t) FROM Task t WHERE t.team.id = :teamId")

@@ -32,6 +32,16 @@ import jakarta.servlet.http.HttpServletResponse;
 @RequestMapping(value = "/api/v1/dashboard", produces = org.springframework.http.MediaType.APPLICATION_JSON_VALUE)
 public class DashboardController {
 
+    /** Reused across exports (F-015): no per-request ObjectMapper instantiation. */
+    private static final com.fasterxml.jackson.databind.ObjectMapper EXPORT_MAPPER = createExportMapper();
+
+    private static com.fasterxml.jackson.databind.ObjectMapper createExportMapper() {
+        com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        mapper.registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule());
+        mapper.disable(com.fasterxml.jackson.databind.SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+        return mapper;
+    }
+
     private final DashboardQueryService dashboardService;
     private final UserService userService;
 
@@ -80,11 +90,8 @@ public class DashboardController {
         
         int pageSize = Math.min(size, 100);
         Pageable pageable = PageRequest.of(page, pageSize, Sort.by(Sort.Direction.DESC, "changedAt"));
-        // I need to update DashboardQueryService to have getActivityFeedForTask(taskId, user, pageable) 
-        // that delegates to auditService, wait I didn't add it in DashboardQueryService yet. 
-        // I will add it to DashboardQueryService next, or just call TaskAuditService directly here?
-        // Feedback said: "Fix: Signature must be getActivityFeedForTask(Long taskId, User user, Pageable pageable). Inside the method, call roleStrategyFactory.getStrategy(user).canViewTask(user, task)  -  throw UnauthorizedActionException if false."
-        // Let's call dashboardService.
+        // Visibility is enforced by the @PreAuthorize TASK_VIEW check above; the
+        // audit query is additionally scoped to the task.
         return ResponseEntity.ok(dashboardService.getActivityFeedForTask(taskId, user, pageable));
     }
 
@@ -114,9 +121,7 @@ public class DashboardController {
                 writer.write("[\n");
             }
 
-            com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
-            mapper.registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule());
-            mapper.disable(com.fasterxml.jackson.databind.SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+            com.fasterxml.jackson.databind.ObjectMapper mapper = EXPORT_MAPPER;
 
             int pageNumber = 0;
             boolean isFirst = true;

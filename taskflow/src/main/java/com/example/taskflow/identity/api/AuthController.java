@@ -38,7 +38,7 @@ import com.example.taskflow.security.ClientIpResolver;
 import com.example.taskflow.security.exception.InvalidCredentialsException;
 import com.example.taskflow.security.jwt.JwtUtil;
 import com.example.taskflow.task.infrastructure.monitoring.TaskMetrics;
-import com.example.taskflow.team.dto.MessageResponseDTO;
+import com.example.taskflow.shared.dto.MessageResponseDTO;
 import com.example.taskflow.user.application.UserProfileService;
 import com.example.taskflow.user.application.UserService;
 import com.example.taskflow.user.domain.User;

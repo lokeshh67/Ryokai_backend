@@ -132,18 +132,4 @@ public class ProjectController {
         }
         return ResponseEntity.ok(projectService.shareProjectToCrew(projectId, request.getCrewId(), request.getCollaboratorIds(), currentUser));
     }
-
-    /**
-     * @deprecated Unsharing a project from a crew is now handled via CrewController
-     * (DELETE /api/v1/crews/{crewId}/projects/{projectId}).
-     */
-    @Deprecated
-    @DeleteMapping("/{projectId}/share/crew")
-    @PreAuthorize("hasPermission(#projectId, 'Project', 'PROJECT_UPDATE')")
-    public ResponseEntity<ProjectResponseDTO> unshareProjectFromCrew(
-            @PathVariable Long projectId,
-            @AuthenticationPrincipal UserDetails userDetails) {
-        User currentUser = userService.getCurrentUser(userDetails.getUsername());
-        return ResponseEntity.ok(projectService.unshareProjectFromCrew(projectId, currentUser));
-    }
 }

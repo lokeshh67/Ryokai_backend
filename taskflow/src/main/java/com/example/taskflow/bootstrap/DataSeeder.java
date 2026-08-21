@@ -22,7 +22,10 @@ import com.example.taskflow.security.PermissionCode;
 
 /**
  * Production-safe data seeder. NOT limited to @Profile("dev") anymore.
- * Super Admin account is bootstrapped from environment variables in all profiles.
+ * Super Admin account is bootstrapped from environment variables in all profiles,
+ * but ONLY when app.admin.password is explicitly provided. No default password
+ * is ever used, so a deployment that forgets to set the variable gets no
+ * super-admin account (fail-closed) instead of a publicly-known one.
  * Demo data seeding is optional and controlled by app.seed-demo-data flag.
  */
 @Configuration
@@ -70,11 +73,17 @@ public class DataSeeder {
             Set<Permission> allPermissions = new HashSet<>(permissionRepository.findAll());
             createRoleIfNotFound("SUPER_ADMIN", "System Super Administrator", allPermissions, roleRepository, scopeRepository);
 
-            // Seed Super Admin User
+            // Seed Super Admin User — only with an explicitly configured password.
+            // Fail-closed: unset app.admin.password means no super-admin is created.
             String adminUser = env.getProperty("app.admin.username", "superadmin");
-            String adminPass = env.getProperty("app.admin.password", "SuperAdmin123!");
-            
-            createUserIfNotFound(adminUser, adminPass, "SUPER_ADMIN", roleRepository, userRepository, passwordEncoder);
+            String adminPass = env.getProperty("app.admin.password");
+
+            if (adminPass == null || adminPass.isBlank()) {
+                logger.warn("app.admin.password is not set - skipping Super Admin bootstrap. "
+                        + "Set APP_ADMIN_PASSWORD to create the platform administrator.");
+            } else {
+                createUserIfNotFound(adminUser, adminPass, "SUPER_ADMIN", roleRepository, userRepository, passwordEncoder);
+            }
             
             return null;
         });

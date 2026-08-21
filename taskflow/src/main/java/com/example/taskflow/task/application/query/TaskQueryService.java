@@ -10,9 +10,11 @@ import com.example.taskflow.organization.membership.infrastructure.persistence.O
 import com.example.taskflow.project.infrastructure.persistence.ProjectRepository;
 import com.example.taskflow.task.infrastructure.persistence.TaskRepository;
 import com.example.taskflow.team.infrastructure.persistence.TeamMemberRepository;
+import com.example.taskflow.task.application.strategy.TaskStrategyFactory;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,9 +35,43 @@ public class TaskQueryService {
     private final CrewMemberRepository crewMemberRepository;
     private final TaskResponseMapper taskResponseMapper;
     private final AuthorizationEngine authorizationEngine;
+    private final TaskStrategyFactory taskStrategyFactory;
 
+    /** Upper bound for raw dashboard/mission-control fetches. */
+    private static final int RAW_QUERY_LIMIT = 50;
+
+    /**
+     * Raw entity fetch for dashboard-style consumers (Mission Control,
+     * ExecutionEngine). Applies the same strict workspace isolation as
+     * {@link #getTasksForUser}: the caller only ever receives tasks from
+     * workspaces they belong to. Bounded to {@value #RAW_QUERY_LIMIT} items —
+     * dashboard consumers only render the top handful and derive a queue.
+     */
     public java.util.List<Task> getRawTasksForUser(com.example.taskflow.user.domain.User user, String scope, Long projectId, Long crewId) {
-        return java.util.Collections.emptyList();
+        return getRawTasksForUser(user, projectId, crewId, null);
+    }
+
+    public java.util.List<Task> getRawTasksForUser(com.example.taskflow.user.domain.User user, Long projectId, Long crewId, Long orgId) {
+        Pageable bounded = PageRequest.of(0, RAW_QUERY_LIMIT);
+
+        if (crewId != null) {
+            boolean isMember = crewMemberRepository.existsByIdCrewIdAndIdUserId(crewId, user.getId());
+            if (!isMember && !user.isSuperAdmin()) {
+                throw new com.example.taskflow.shared.exception.UnauthorizedActionException("You are not authorized to view tasks for this crew.");
+            }
+            return taskRepository.findByCrewIdWithBridge(crewId, bounded).getContent();
+        }
+
+        if (orgId != null) {
+            boolean isMember = membershipRepository.existsByUserIdAndOrganizationId(user.getId(), orgId);
+            if (!isMember && !user.isSuperAdmin()) {
+                throw new com.example.taskflow.shared.exception.UnauthorizedActionException("You are not authorized to view tasks for this organization.");
+            }
+            return taskRepository.findByOrgIdStrict(orgId, bounded).getContent();
+        }
+
+        // Personal workspace (default): only the user's own personal tasks.
+        return taskRepository.findPersonalTasksStrict(user, bounded).getContent();
     }
 
     public Page<TaskResponseDTO> getTasksForUser(User user, Pageable pageable) {
@@ -95,19 +131,19 @@ public class TaskQueryService {
                 throw new com.example.taskflow.shared.exception.UnauthorizedActionException("You are not authorized to view tasks for this project.");
             }
 
-            // Mode-pure board: a crew-scoped project (own crew OR shared into a
-            // crew) shows ONLY crew tasks of THIS project — other crew tasks and
-            // personal tasks attached to the project stay out. Org / personal
-            // projects likewise show only their own mode's tasks.
-            Page<Task> projectTasks = taskRepository.findByProjectId(projectId, pageable);
+            // Mode-pure board (F-011): the mode filter now runs inside the database
+            // (see TaskRepository.find{Crew,Org,Personal}TasksByProjectId), so page
+            // totals are correct and pages are never short. A crew-scoped project
+            // (own crew OR shared into a crew) shows ONLY crew tasks of THIS project;
+            // org / personal projects likewise show only their own mode's tasks.
             boolean crewScoped = project.getCrew() != null
                     || (project.getSharedCrews() != null && !project.getSharedCrews().isEmpty());
-            List<Task> modeFiltered = projectTasks.getContent().stream().filter(t -> {
-                if (crewScoped) return t.getCrew() != null;
-                if (project.getOrganization() != null) return t.getOrg() != null;
-                return t.getOrg() == null && t.getCrew() == null && t.getTeam() == null;
-            }).collect(Collectors.toList());
-            return batchMapList(modeFiltered, pageable, modeFiltered.size());
+            Page<Task> projectTasks = crewScoped
+                    ? taskRepository.findCrewTasksByProjectId(projectId, pageable)
+                    : project.getOrganization() != null
+                        ? taskRepository.findOrgTasksByProjectId(projectId, pageable)
+                        : taskRepository.findPersonalTasksByProjectId(projectId, pageable);
+            return batchMapTasks(projectTasks);
         }
 
         // Crew workspace: strict (direct crew tasks + tasks of shared/owned projects)
@@ -137,22 +173,36 @@ public class TaskQueryService {
             return batchMapTasks(taskRepository.findByOrgIdStrict(orgId, pageable));
         }
 
-        // Personal workspace (default): STRICT — only own personal tasks
-        Page<Task> page = taskRepository.findPersonalTasksStrict(user, pageable);
-        if (scope != null) {
-            List<Task> filtered = page.getContent().stream()
-                    .filter(task -> entityScopeFilter(task, user, scope))
-                    .collect(Collectors.toList());
-            return batchMapList(filtered, pageable, filtered.size());
+        // Personal workspace (default): STRICT — only own personal tasks.
+        // Scope filter is pushed into the query (F-011) so page totals stay
+        // correct. Semantics match the former entityScopeFilter exactly:
+        //   me            -> personal tasks assigned to the caller
+        //   org/organization -> empty (personal tasks are never org-scoped)
+        //   crews/crew    -> personal tasks linked to a crew/shared-crew project
+        //   everything else (created_by_me, PERSONAL, null) -> all own personal tasks
+        if ("me".equalsIgnoreCase(scope)) {
+            return batchMapTasks(taskRepository.findPersonalTasksByAssignee(user, pageable));
         }
-        return batchMapTasks(page);
+        if ("org".equalsIgnoreCase(scope) || "organization".equalsIgnoreCase(scope)) {
+            return new PageImpl<>(List.of(), pageable, 0);
+        }
+        if ("crews".equalsIgnoreCase(scope) || "crew".equalsIgnoreCase(scope)) {
+            return batchMapTasks(taskRepository.findPersonalTasksCrewLinked(user, pageable));
+        }
+        return batchMapTasks(taskRepository.findPersonalTasksStrict(user, pageable));
     }
 
     public TaskResponseDTO getTaskForUser(Long taskId, User user) {
         Task task = taskRepository.findById(taskId)
                 .orElseThrow(() -> new IllegalArgumentException("Task not found with id: " + taskId));
-        
-        // Removed legacy programmatic check
+
+        // Defense-in-depth: the controller's @PreAuthorize TASK_VIEW check is the
+        // primary gate; the per-mode strategy re-verifies visibility here so this
+        // method is safe for any future caller too. Super admins bypass, matching
+        // the list-path isolation rules above.
+        if (user == null || (!user.isSuperAdmin() && !taskStrategyFactory.get(task).canView(user, task))) {
+            throw new com.example.taskflow.shared.exception.UnauthorizedActionException("You are not authorized to view this task.");
+        }
 
         return taskResponseMapper.mapToTaskResponseDTO(task);
     }
@@ -163,28 +213,5 @@ public class TaskQueryService {
                 .map(taskResponseMapper::mapToTaskResponseDTO)
                 .collect(Collectors.toList());
         return new PageImpl<>(dtos, page.getPageable(), page.getTotalElements());
-    }
-
-    private Page<TaskResponseDTO> batchMapList(List<Task> tasks, Pageable pageable, long total) {
-        if (tasks.isEmpty()) return new PageImpl<>(List.of(), pageable, total);
-        List<TaskResponseDTO> dtos = tasks.stream()
-                .map(taskResponseMapper::mapToTaskResponseDTO)
-                .collect(Collectors.toList());
-        return new PageImpl<>(dtos, pageable, total);
-    }
-
-    private boolean entityScopeFilter(Task task, User user, String scope) {
-        if ("me".equalsIgnoreCase(scope)) {
-            return task.getAssignee() != null && task.getAssignee().getId().equals(user.getId());
-        } else if ("created_by_me".equalsIgnoreCase(scope)) {
-            return task.getCreator() != null && task.getCreator().getId().equals(user.getId());
-        } else if ("PERSONAL".equalsIgnoreCase(scope)) {
-            return task.getOrg() == null && task.getCrew() == null && task.getTeam() == null;
-        } else if ("ORG".equalsIgnoreCase(scope) || "ORGANIZATION".equalsIgnoreCase(scope)) {
-            return task.getOrg() != null;
-        } else if ("CREWS".equalsIgnoreCase(scope) || "CREW".equalsIgnoreCase(scope)) {
-            return task.getCrew() != null || (task.getProject() != null && !task.getProject().getSharedCrews().isEmpty() && task.getProject().getOrganization() == null);
-        }
-        return true;
     }
 }

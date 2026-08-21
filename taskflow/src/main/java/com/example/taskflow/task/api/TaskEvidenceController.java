@@ -81,8 +81,31 @@ public class TaskEvidenceController {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("Uploaded file is empty");
         }
+        // NV-05: this endpoint is for image evidence only — reject anything that
+        // isn't an explicitly whitelisted image content type / extension.
+        String contentType = file.getContentType();
+        String filename = file.getOriginalFilename();
+        if (!isAllowedImage(contentType, filename)) {
+            throw new IllegalArgumentException("Only image files (PNG, JPEG, GIF, WebP) are allowed for evidence uploads.");
+        }
         StoredFile stored = fileStorageService.store("evidence/" + taskId, file);
         ImageUploadResponseDTO response = new ImageUploadResponseDTO(stored.key(), stored.originalFilename(), "SUCCESS");
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    private static final java.util.Set<String> ALLOWED_IMAGE_TYPES = java.util.Set.of(
+            "image/png", "image/jpeg", "image/gif", "image/webp");
+    private static final java.util.Set<String> ALLOWED_IMAGE_EXTS = java.util.Set.of(
+            "png", "jpg", "jpeg", "gif", "webp");
+
+    private boolean isAllowedImage(String contentType, String filename) {
+        if (contentType != null && ALLOWED_IMAGE_TYPES.contains(contentType.toLowerCase())) {
+            return true;
+        }
+        if (filename != null && filename.contains(".")) {
+            String ext = filename.substring(filename.lastIndexOf('.') + 1).toLowerCase();
+            return ALLOWED_IMAGE_EXTS.contains(ext);
+        }
+        return false;
     }
 }

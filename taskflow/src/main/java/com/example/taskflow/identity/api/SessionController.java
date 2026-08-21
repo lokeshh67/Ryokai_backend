@@ -8,7 +8,7 @@ import java.util.concurrent.TimeUnit;
 import com.example.taskflow.identity.domain.RefreshToken;
 import com.example.taskflow.user.domain.User;
 import com.example.taskflow.identity.dto.JwtResponseDTO;
-import com.example.taskflow.team.dto.MessageResponseDTO;
+import com.example.taskflow.shared.dto.MessageResponseDTO;
 import com.example.taskflow.identity.dto.ResendVerificationRequestDTO;
 import com.example.taskflow.identity.dto.TokenRefreshRequestDTO;
 import com.example.taskflow.user.dto.UserResponseDTO;

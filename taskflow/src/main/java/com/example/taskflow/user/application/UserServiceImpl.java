@@ -67,10 +67,21 @@ public class UserServiceImpl implements UserService {
         if (memberships.isEmpty()) {
             return List.of(caller);
         }
-        Long orgId = memberships.get(0).getOrganization().getId();
-        return membershipRepository.findByOrganizationId(orgId).stream()
-                .map(om -> om.getUser())
-                .collect(java.util.stream.Collectors.toList());
+        // F-015 fix: a multi-org user's directory view must include the members of
+        // ALL their organizations (previously only memberships.get(0) was used,
+        // silently hiding every other org's directory). Deduplicate by user id.
+        java.util.LinkedHashMap<Long, User> byId = new java.util.LinkedHashMap<>();
+        for (OrganizationMembership membership : memberships) {
+            Long orgId = membership.getOrganization().getId();
+            for (OrganizationMembership om : membershipRepository.findByOrganizationId(orgId)) {
+                User member = om.getUser();
+                if (member != null) {
+                    byId.putIfAbsent(member.getId(), member);
+                }
+            }
+        }
+        byId.putIfAbsent(caller.getId(), caller);
+        return new java.util.ArrayList<>(byId.values());
     }
 
     @Override

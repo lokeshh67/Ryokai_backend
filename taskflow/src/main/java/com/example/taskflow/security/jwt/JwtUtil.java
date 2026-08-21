@@ -71,7 +71,7 @@ public class JwtUtil {
                 .subject(email)
                 .claim("uid", userId)
                 .claim("type", "EMAIL_VERIFICATION")
-                .issuer("Aura")
+                .issuer("Ryokai")
                 .audience().add("email-verification").and()
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + 86400000)) // 24 hours
@@ -79,10 +79,13 @@ public class JwtUtil {
                 .compact();
     }
 
+    /** Issuer claim for email-verification tokens (product name: Ryokai). */
+    static final String EMAIL_TOKEN_ISSUER = "Ryokai";
+
     public Claims validateEmailVerificationToken(String token) {
         Claims claims = Jwts.parser()
                 .verifyWith(secretKey)
-                .requireIssuer("Aura")
+                .requireIssuer(EMAIL_TOKEN_ISSUER)
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();

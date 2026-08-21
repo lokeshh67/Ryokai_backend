@@ -11,6 +11,7 @@ import com.example.taskflow.whiteboard.infrastructure.WhiteboardRepository;
 import com.example.taskflow.crew.infrastructure.persistence.CrewMemberRepository;
 import com.example.taskflow.whiteboard.domain.Whiteboard;
 import com.example.taskflow.security.authorization.CustomPermissionEvaluator;
+import com.example.taskflow.github.application.GithubUserAccessService;
 import org.springframework.security.core.Authentication;
 import lombok.RequiredArgsConstructor;
 import org.springframework.messaging.Message;
@@ -39,6 +40,7 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
     private final WhiteboardRepository whiteboardRepository;
     private final CrewMemberRepository crewMemberRepository;
     private final CustomPermissionEvaluator permissionEvaluator;
+    private final GithubUserAccessService githubUserAccessService;
 
     @Autowired
     @Lazy
@@ -110,6 +112,31 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
                         messagingTemplate.convertAndSendToUser(
                             accessor.getUser().getName(), 
                             "/queue/errors", 
+                            "Subscription denied: " + destination
+                        );
+                    }
+                    return null;
+                }
+            } else if (destination != null && destination.startsWith("/topic/github/")) {
+                // NV-04: GitHub repo live updates are private — the user must have
+                // a personal GitHub connection AND access to that repo (owner or
+                // invited collaborator) to subscribe to its event stream.
+                try {
+                    if (accessor.getUser() == null) {
+                        throw new org.springframework.security.access.AccessDeniedException("Unauthenticated websocket connection");
+                    }
+                    String repoFullName = destination.substring("/topic/github/".length());
+                    String username = accessor.getUser().getName();
+                    User user = userRepository.findByUsername(username)
+                            .orElseThrow(() -> new org.springframework.security.access.AccessDeniedException("User not found"));
+                    if (!githubUserAccessService.canAccess(user, repoFullName)) {
+                        throw new org.springframework.security.access.AccessDeniedException("No access to GitHub repo " + repoFullName);
+                    }
+                } catch (Exception e) {
+                    if (accessor.getUser() != null) {
+                        messagingTemplate.convertAndSendToUser(
+                            accessor.getUser().getName(),
+                            "/queue/errors",
                             "Subscription denied: " + destination
                         );
                     }

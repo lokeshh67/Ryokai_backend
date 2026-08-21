@@ -50,19 +50,24 @@ public class LeaveRequestController {
     }
 
     @GetMapping
-    @PreAuthorize("hasPermission(#id, 'Organization', 'LEAVE_VIEW') or hasRole('SUPER_ADMIN') or isAuthenticated()")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<List<LeaveRequestDTO>> listLeaveRequests(
             @PathVariable @Min(1) Long id,
             @AuthenticationPrincipal UserDetails userDetails) {
+        // Authorization is enforced in LeaveRequestService.listLeaveRequests:
+        // org membership is required, and viewers without LEAVE_APPROVE only
+        // see their own requests.
         User user = getCurrentUser(userDetails);
         return ResponseEntity.ok(leaveRequestService.listLeaveRequests(id, user));
     }
 
     @GetMapping("/status")
-    @PreAuthorize("hasPermission(#id, 'Organization', 'LEAVE_VIEW') or hasRole('SUPER_ADMIN') or isAuthenticated()")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<LeaveRequestDTO> getLeaveRequestStatus(
             @PathVariable @Min(1) Long id,
             @AuthenticationPrincipal UserDetails userDetails) {
+        // Self-scoped by construction: the service only queries the caller's
+        // own PENDING request for this organization.
         User user = getCurrentUser(userDetails);
         return ResponseEntity.ok(leaveRequestService.getLeaveRequestStatus(id, user));
     }
