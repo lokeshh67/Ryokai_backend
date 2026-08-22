@@ -63,3 +63,11 @@ app:
     secret-key: ${STORAGE_SECRET_KEY:}
     public-base-url: ${STORAGE_PUBLIC_BASE_URL:}
     local-dir: ${STORAGE_LOCAL_DIR:./storage}
+
+management:
+  health:
+    mail:
+      # Render's free tier blocks outbound SMTP (587) — Gmail can never connect
+      # from there. Without this, /actuator/health reports DOWN and the deploy
+      # never goes live. Email needs an HTTP API provider (e.g. SendGrid) instead.
+      enabled: false
