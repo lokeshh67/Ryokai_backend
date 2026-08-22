@@ -21,7 +21,7 @@ VALUES
     ('PROJECT_CREATE', 'Can create projects'),
     ('PROJECT_MANAGE', 'Can manage projects'),
     ('ANNOUNCEMENT_MANAGE', 'Can manage announcements'),
-    ('GOAL_MANAGE', 'Can manage goals')
+    ('GOAL_MANAGE', 'Can manage goals'),
     -- Add new permissions
     ('PERMISSION_MANAGE', 'Can manage permissions'),
     ('PROJECT_ARCHIVE', 'Can archive projects'),
