@@ -84,6 +84,6 @@
   "style": "dark",
   "tags": ["platform", "jvm", "http", "system"],
   "time": { "from": "now-30m", "to": "now" },
-  "title": "Taskflow - Platform & System Health",
-  "uid": "taskflow-platform-health"
+  "title": "Ryokai - Platform & System Health",
+  "uid": "ryokai-platform-health"
 }

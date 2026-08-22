@@ -23,7 +23,7 @@ datasources:
         filterByTraceID: true
         filterBySpanID: true
         customQuery: true
-        query: '{service_name="taskflow"} |= "$${__trace.id}"'
+        query: '{service_name="ryokai"} |= "$${__trace.id}"'
       serviceMap:
         datasourceUid: 'Prometheus'
 

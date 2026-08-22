@@ -2,7 +2,7 @@ global:
   scrape_interval: 15s
   evaluation_interval: 15s
   external_labels:
-    monitor: 'taskflow-monitor'
+    monitor: 'ryokai-monitor'
     environment: 'production'
 
 rule_files:
@@ -14,13 +14,13 @@ alerting:
         - targets: ['alertmanager:9093']
 
 scrape_configs:
-  - job_name: 'taskflow-backend'
+  - job_name: 'ryokai-backend'
     metrics_path: '/actuator/prometheus'
     scrape_interval: 5s
     static_configs:
       - targets: ['app:8080']
         labels:
-          application: 'taskflow'
+          application: 'ryokai'
           environment: 'prod'
 
   - job_name: 'prometheus'

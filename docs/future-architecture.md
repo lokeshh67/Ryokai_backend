@@ -4,7 +4,7 @@ Back to **[Master Index](README.md)** | View **[Architecture Overview](architect
 
 ---
 
-This document tracks the technical evolution of the Ryokai Taskflow backend across past releases, active efforts, and future architectural milestones. 
+This document tracks the technical evolution of the Ryokai Ryokai backend across past releases, active efforts, and future architectural milestones. 
 
 ### Roadmap Item Lifecycle
 

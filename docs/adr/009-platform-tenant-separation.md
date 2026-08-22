@@ -119,7 +119,7 @@ The backend decouples **Navigation Context from Security Authorization**, allowi
 To make the Control/Data plane boundary structural and obvious during development, controllers and services are organized by operational domain:
 
 ```
-com.example.taskflow/
+com.example.ryokai/
 ├── controller/
 │   ├── platform/
 │   │   ├── PlatformOrganizationController.java  (/api/v1/platform/organizations)
@@ -174,9 +174,9 @@ This architecture naturally accommodates future enterprise support tooling witho
 - **Positive:** Prepares the backend for future scalability, enterprise support sessions, and dedicated platform admin shells.
 
 ## Implemented In
-- `com.example.taskflow.controller.platform.*` (Implemented: `PlatformOrganizationController`, `PlatformRoleController`, `PlatformUserController` mapped to `/api/v1/platform/*`)
-- `com.example.taskflow.controller.organization.*` (Implemented: `OrganizationController`, `OrganizationRoleController`, `OrganizationMembershipController`, `OrganizationInviteController`, `OrganizationTeamController` mapped to `/api/v1/organizations/*`)
-- `com.example.taskflow.service.platform.*` (Implemented: `PlatformOrganizationService`, `PlatformUserService` for global Control Plane governance)
-- `com.example.taskflow.service.organization.*` (Implemented: `OrganizationService`, `OrganizationRoleService` for Data Plane workspace operations)
-- `com.example.taskflow.service.*` (Shared identity and cross-cutting business capabilities: `UserService`, `RoleService`, `AuditService`)
-- `com.example.taskflow.architecture.*` (Verified: `PlatformTenantBoundaryTest` automated test suite confirming zero dependency contamination and bean registration integrity)
+- `com.example.ryokai.controller.platform.*` (Implemented: `PlatformOrganizationController`, `PlatformRoleController`, `PlatformUserController` mapped to `/api/v1/platform/*`)
+- `com.example.ryokai.controller.organization.*` (Implemented: `OrganizationController`, `OrganizationRoleController`, `OrganizationMembershipController`, `OrganizationInviteController`, `OrganizationTeamController` mapped to `/api/v1/organizations/*`)
+- `com.example.ryokai.service.platform.*` (Implemented: `PlatformOrganizationService`, `PlatformUserService` for global Control Plane governance)
+- `com.example.ryokai.service.organization.*` (Implemented: `OrganizationService`, `OrganizationRoleService` for Data Plane workspace operations)
+- `com.example.ryokai.service.*` (Shared identity and cross-cutting business capabilities: `UserService`, `RoleService`, `AuditService`)
+- `com.example.ryokai.architecture.*` (Verified: `PlatformTenantBoundaryTest` automated test suite confirming zero dependency contamination and bean registration integrity)

@@ -1,0 +1,14 @@
+package com.example.ryokai.organization.rbac.infrastructure.persistence;
+
+import java.util.List;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import com.example.ryokai.organization.rbac.domain.FieldRestriction;
+
+public interface FieldRestrictionRepository extends JpaRepository<FieldRestriction, Long> {
+
+    List<FieldRestriction> findByRoleIdAndResourceType(Long roleId, String resourceType);
+
+    List<FieldRestriction> findByRoleIdInAndResourceType(List<Long> roleIds, String resourceType);
+}

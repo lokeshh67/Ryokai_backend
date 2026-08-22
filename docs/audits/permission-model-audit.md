@@ -2,7 +2,7 @@
 
 Date: 2026-08-15 (findings) / 2026-08-15 (fixes applied)
 Status: **F1–F5 implemented, backend compiles clean (524 files), frontend updated.**
-Scope: Ryokai backend (`taskflow` module) — authorization + scoping of tasks, projects, crews, GitHub, goals.
+Scope: Ryokai backend (`ryokai` module) — authorization + scoping of tasks, projects, crews, GitHub, goals.
 
 ## 1. Intended model (confirmed in code)
 

@@ -62,7 +62,7 @@ The codebase uses a **modular monolith** with 21 bounded-context modules. When a
 ## 5. How to Add a New Module
 
 1. **Assess Complexity**: Determine if the module is Tier 1, 2, or 3 based on domain complexity.
-2. **Create Package**: Add a new package under `com.example.taskflow.<module_name>/`.
+2. **Create Package**: Add a new package under `com.example.ryokai.<module_name>/`.
 3. **Create `package-info.java`**: Document the module's responsibilities, public API, and dependency rules.
 4. **Follow the Tier Pattern**:
    - **Tier 3**: Place all files flat in the module package.
@@ -106,10 +106,10 @@ class TaskAssignmentServiceTest {
 
 | Class | Package |
 | :--- | :--- |
-| `TaskAssignmentServiceImpl` | `com.example.taskflow.task.application.command` |
-| `TaskHierarchyValidator` | `com.example.taskflow.task.domain.validation` |
-| `UnauthorizedActionException` | `com.example.taskflow.shared.exception` |
-| `TaskRepository` | `com.example.taskflow.task.infrastructure.persistence` |
+| `TaskAssignmentServiceImpl` | `com.example.ryokai.task.application.command` |
+| `TaskHierarchyValidator` | `com.example.ryokai.task.domain.validation` |
+| `UnauthorizedActionException` | `com.example.ryokai.shared.exception` |
+| `TaskRepository` | `com.example.ryokai.task.infrastructure.persistence` |
 
 ---
 

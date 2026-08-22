@@ -28,7 +28,7 @@ graph TD
 | :--- | :--- | :--- | :--- |
 | **Access Token** | `jwt.secret` (env: `JWT_SECRET`, min 32 chars) | 15 min (900,000ms) | `sub` (username), `roles` (dot-separated), `tv` (token version), `tokenId` (UUID) |
 | **Refresh Token** | `jwt.refreshSecret` (env: `JWT_REFRESH_SECRET`) | 7 days (604,800,000ms) | `sub` (username), `tokenId` (UUID) |
-| **Email Verification** | `jwt.secret` | 24 hours | `sub` (email), `uid` (user ID), `type` (EMAIL_VERIFICATION), `iss` (Aura), `aud` (email-verification) |
+| **Email Verification** | `jwt.secret` | 24 hours | `sub` (email), `uid` (user ID), `type` (EMAIL_VERIFICATION), `iss` (Ryokai), `aud` (email-verification) |
 
 ### Token Lifecycle
 

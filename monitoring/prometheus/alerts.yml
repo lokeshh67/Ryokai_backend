@@ -1,5 +1,5 @@
 groups:
-  - name: taskflow_system_alerts
+  - name: ryokai_system_alerts
     rules:
       - alert: HighCpuUsage
         expr: system_cpu_usage > 0.80
@@ -56,16 +56,16 @@ groups:
           description: "Disk free space is below 15% on {{ $labels.instance }}."
 
       - alert: DeadJvmInstance
-        expr: up{job="taskflow-backend"} == 0
+        expr: up{job="ryokai-backend"} == 0
         for: 30s
         labels:
           severity: page
         annotations:
-          summary: "Taskflow Application Instance DOWN"
-          description: "Taskflow backend instance {{ $labels.instance }} is unreachable."
+          summary: "Ryokai Application Instance DOWN"
+          description: "Ryokai backend instance {{ $labels.instance }} is unreachable."
 
       - alert: TooManyLoginFailures
-        expr: sum(rate(taskflow_login_failure_total[5m])) > 10
+        expr: sum(rate(ryokai_login_failure_total[5m])) > 10
         for: 1m
         labels:
           severity: warning

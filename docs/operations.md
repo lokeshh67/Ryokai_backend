@@ -14,7 +14,7 @@ server:
 
 spring:
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/taskflow}
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/ryokai}
     username: ${DB_USERNAME:postgres}
     password: ${DB_PASSWORD:<REPLACE_WITH_SECURE_DB_PASSWORD>}
     hikari:
@@ -42,8 +42,8 @@ app:
 
 | Variable | Purpose | Example |
 | :--- | :--- | :--- |
-| `DB_URL` | JDBC connection string | `jdbc:postgresql://prod-db:5432/taskflow` |
-| `DB_USERNAME` | Database username | `taskflow_app` |
+| `DB_URL` | JDBC connection string | `jdbc:postgresql://prod-db:5432/ryokai` |
+| `DB_USERNAME` | Database username | `ryokai_app` |
 | `DB_PASSWORD` | Database password | (secret) |
 | `JWT_SECRET` | Access token signing key (min 32 chars) | (256-bit base64) |
 | `JWT_REFRESH_SECRET` | Refresh token signing key (separate from JWT_SECRET) | (256-bit base64) |
@@ -209,19 +209,19 @@ Custom domain metrics exposed via Spring Boot Actuator (`/actuator/prometheus`):
 
 | Metric Name | Type | Labels | Description / Usage |
 | :--- | :--- | :--- | :--- |
-| `taskflow_websocket_connections_active` | Gauge | — | Active WebSocket STOMP sessions |
-| `taskflow_login_success_total` | Counter | — | Total successful authentication attempts |
-| `taskflow_auth_attempts_total` | Counter | `result` (`success` / `failure`) | Authentication attempt success/failure monitoring |
-| `taskflow_login_failure_total` | Counter | `reason` | Total failed authentication attempts by reason |
-| `taskflow_registrations_total` | Counter | — | Total user registrations |
-| `taskflow_organizations_created_total` | Counter | — | Total organizations created |
-| `taskflow_workspaces_created_total` | Counter | `type` | Total workspaces created by type |
-| `taskflow_projects_created_total` | Counter | `scope` | Total projects created by scope |
-| `taskflow_tasks_created_total` | Counter | `status`, `priority` | Total tasks created by status and priority |
-| `taskflow_tasks_total` | Counter | `status`, `priority` | Total task creation events tracked across status/priority |
-| `taskflow_tasks_completed_total` | Counter | `priority` | Total tasks completed by priority |
-| `taskflow_task_duration_seconds` | Timer | `priority` | Duration measurement for task completion lifecycle |
-| `taskflow_file_uploads_total` | Counter | `file_type` | Total file evidence uploads by file type |
-| `taskflow_websocket_connections_total` | Counter | `event` (`connect` / `disconnect`) | Total WebSocket connect and disconnect events |
-| `taskflow_active_sessions` | Gauge | — | Real-time gauge for active user session count |
+| `ryokai_websocket_connections_active` | Gauge | — | Active WebSocket STOMP sessions |
+| `ryokai_login_success_total` | Counter | — | Total successful authentication attempts |
+| `ryokai_auth_attempts_total` | Counter | `result` (`success` / `failure`) | Authentication attempt success/failure monitoring |
+| `ryokai_login_failure_total` | Counter | `reason` | Total failed authentication attempts by reason |
+| `ryokai_registrations_total` | Counter | — | Total user registrations |
+| `ryokai_organizations_created_total` | Counter | — | Total organizations created |
+| `ryokai_workspaces_created_total` | Counter | `type` | Total workspaces created by type |
+| `ryokai_projects_created_total` | Counter | `scope` | Total projects created by scope |
+| `ryokai_tasks_created_total` | Counter | `status`, `priority` | Total tasks created by status and priority |
+| `ryokai_tasks_total` | Counter | `status`, `priority` | Total task creation events tracked across status/priority |
+| `ryokai_tasks_completed_total` | Counter | `priority` | Total tasks completed by priority |
+| `ryokai_task_duration_seconds` | Timer | `priority` | Duration measurement for task completion lifecycle |
+| `ryokai_file_uploads_total` | Counter | `file_type` | Total file evidence uploads by file type |
+| `ryokai_websocket_connections_total` | Counter | `event` (`connect` / `disconnect`) | Total WebSocket connect and disconnect events |
+| `ryokai_active_sessions` | Gauge | — | Real-time gauge for active user session count |
 

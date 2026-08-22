@@ -1,0 +1,17 @@
+package com.example.ryokai.crew.infrastructure.persistence;
+
+import java.util.List;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import com.example.ryokai.crew.domain.CrewMember;
+import com.example.ryokai.crew.domain.CrewMemberId;
+
+public interface CrewMemberRepository extends JpaRepository<CrewMember, CrewMemberId> {
+
+    List<CrewMember> findByIdCrewId(Long crewId);
+
+    List<CrewMember> findByIdUserId(Long userId);
+
+    boolean existsByIdCrewIdAndIdUserId(Long crewId, Long userId);
+}

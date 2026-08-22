@@ -1,0 +1,82 @@
+package com.example.ryokai.organization.rbac.api;
+
+import com.example.ryokai.organization.rbac.domain.Permission;
+import com.example.ryokai.organization.rbac.dto.PermissionModuleDTO;
+import com.example.ryokai.organization.rbac.dto.PermissionResponseDTO;
+import com.example.ryokai.organization.rbac.infrastructure.persistence.PermissionRepository;
+import com.example.ryokai.security.PermissionModule;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
+
+@RestController
+@RequestMapping("/api/v1/permissions")
+public class PermissionCatalogController {
+
+    private final PermissionRepository permissionRepository;
+
+    public PermissionCatalogController(PermissionRepository permissionRepository) {
+        this.permissionRepository = permissionRepository;
+    }
+
+    @GetMapping("/catalog")
+    public ResponseEntity<com.example.ryokai.organization.rbac.dto.PermissionCatalogResponseDTO> getPermissionCatalog() {
+        List<Permission> allPermissions = permissionRepository.findAll();
+
+        Map<String, List<Permission>> byModule = allPermissions.stream()
+                .collect(Collectors.groupingBy(p -> p.getModule()));
+
+        List<PermissionModuleDTO> catalog = new ArrayList<>();
+
+        for (PermissionModule moduleEnum : PermissionModule.values()) {
+            String moduleCode = moduleEnum.name();
+            List<Permission> permsInModule = byModule.getOrDefault(moduleCode, new ArrayList<>());
+
+            if (permsInModule.isEmpty()) {
+                continue;
+            }
+
+            // Map and sort permissions using metadata order
+            List<PermissionResponseDTO> permissionDTOs = permsInModule.stream()
+                    .map(p -> new PermissionResponseDTO(
+                            p.getId(),
+                            p.getName(),
+                            p.getCode(),
+                            p.getModule(),
+                            p.getCategory(),
+                            p.getDescription(),
+                            p.isSystem()))
+                    .sorted(Comparator.comparingInt((PermissionResponseDTO p) -> p.getOrder()).thenComparing(p -> p.getCode()))
+                    .collect(Collectors.toList());
+
+            PermissionModuleDTO moduleDTO = new PermissionModuleDTO(
+                    moduleCode,
+                    moduleEnum.getDisplayName(),
+                    com.example.ryokai.security.PermissionMetadataRegistry.getModuleOrder(moduleCode),
+                    moduleEnum.getDisplayName() + " permissions", // Generic description
+                    permissionDTOs
+            );
+
+            catalog.add(moduleDTO);
+        }
+
+        // Sort modules using metadata order
+        catalog.sort(Comparator.comparingInt(m -> m.getOrder()));
+
+        String now = java.time.Instant.now().toString();
+        com.example.ryokai.organization.rbac.dto.PermissionCatalogResponseDTO response = new com.example.ryokai.organization.rbac.dto.PermissionCatalogResponseDTO(1, now, catalog);
+
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.maxAge(1, TimeUnit.HOURS).cachePublic())
+                .body(response);
+    }
+}

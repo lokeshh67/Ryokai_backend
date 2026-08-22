@@ -6,7 +6,7 @@ Back to **[Master Index](README.md)** | View **[Architecture Overview](architect
 
 ## 1. Observability Architecture Overview
 
-The Ryokai Taskflow backend is instrumented with a production-grade **3D Observability Stack** covering **Metrics**, **Traces**, and **Logs** without modifying existing business logic or breaking API contracts.
+The Ryokai Ryokai backend is instrumented with a production-grade **3D Observability Stack** covering **Metrics**, **Traces**, and **Logs** without modifying existing business logic or breaking API contracts.
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
@@ -58,15 +58,15 @@ All JSON log entries published to container `stdout` in production automatically
   "@timestamp": "2026-07-23T18:30:00.123+05:30",
   "level": "INFO",
   "thread": "http-nio-8080-exec-1",
-  "logger_name": "com.example.taskflow.controller.TaskController",
+  "logger_name": "com.example.ryokai.controller.TaskController",
   "message": "Task #104 created successfully",
   "correlationId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
   "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
   "spanId": "00f067aa0ba902b7",
   "userId": "42",
   "requestId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
-  "application": "taskflow",
-  "service.name": "taskflow",
+  "application": "ryokai",
+  "service.name": "ryokai",
   "environment": "prod"
 }
 ```
@@ -96,7 +96,7 @@ Traces are exported over OTLP/HTTP to Grafana Tempo at `http://tempo:4318/v1/tra
 - **Log Processing**:
   1. Captures container `stdout` JSON logs from Docker socket `/var/run/docker.sock`.
   2. Parses JSON fields (`timestamp`, `level`, `traceId`, `spanId`, `correlationId`, `userId`).
-  3. Enriches log records with labels: `application="taskflow"`, `service_name="taskflow"`, `environment="prod"`, `level`.
+  3. Enriches log records with labels: `application="ryokai"`, `service_name="ryokai"`, `environment="prod"`, `level`.
   4. Ships structured records to Loki.
 
 ---
@@ -112,21 +112,21 @@ Prometheus scrapes metrics from `/actuator/prometheus` every 5 seconds.
 - **HTTP**: `http_server_requests_seconds_count`, `http_server_requests_seconds_bucket` (P95/P99 latency).
 
 ### Custom Domain & Business KPIs
-- `taskflow_login_success_total`: Total successful authentication attempts.
-- `taskflow_login_failure_total`: Total failed authentication attempts (tagged by `reason`).
-- `taskflow_auth_attempts_total`: Authentication attempt success/failure monitoring (tagged by `result`).
-- `taskflow_registrations_total`: Total user registrations.
-- `taskflow_organizations_created_total`: Organizations created.
-- `taskflow_workspaces_created_total`: Workspaces created (tagged by `type`).
-- `taskflow_projects_created_total`: Projects created (tagged by `scope`).
-- `taskflow_tasks_created_total`: Tasks created (tagged by `status`, `priority`).
-- `taskflow_tasks_total`: Total task creation events tracked across status/priority.
-- `taskflow_tasks_completed_total`: Tasks completed (tagged by `priority`).
-- `taskflow_task_duration_seconds`: Duration timer for task completion lifecycle (tagged by `priority`).
-- `taskflow_file_uploads_total`: Evidence / attachment uploads (tagged by `file_type`).
-- `taskflow_websocket_connections_active`: Active STOMP WebSocket gauge.
-- `taskflow_websocket_connections_total`: WebSocket connect and disconnect events (tagged by `event`).
-- `taskflow_active_sessions`: Real-time gauge for active user session count.
+- `ryokai_login_success_total`: Total successful authentication attempts.
+- `ryokai_login_failure_total`: Total failed authentication attempts (tagged by `reason`).
+- `ryokai_auth_attempts_total`: Authentication attempt success/failure monitoring (tagged by `result`).
+- `ryokai_registrations_total`: Total user registrations.
+- `ryokai_organizations_created_total`: Organizations created.
+- `ryokai_workspaces_created_total`: Workspaces created (tagged by `type`).
+- `ryokai_projects_created_total`: Projects created (tagged by `scope`).
+- `ryokai_tasks_created_total`: Tasks created (tagged by `status`, `priority`).
+- `ryokai_tasks_total`: Total task creation events tracked across status/priority.
+- `ryokai_tasks_completed_total`: Tasks completed (tagged by `priority`).
+- `ryokai_task_duration_seconds`: Duration timer for task completion lifecycle (tagged by `priority`).
+- `ryokai_file_uploads_total`: Evidence / attachment uploads (tagged by `file_type`).
+- `ryokai_websocket_connections_active`: Active STOMP WebSocket gauge.
+- `ryokai_websocket_connections_total`: WebSocket connect and disconnect events (tagged by `event`).
+- `ryokai_active_sessions`: Real-time gauge for active user session count.
 
 ---
 
@@ -142,7 +142,7 @@ Alertmanager processes rules defined in `monitoring/prometheus/alerts.yml`:
 | `HighHttp5xxErrorRate` | `5xx_rate / total_rate > 5%` for 2m | `critical` | HTTP 5xx error rate above 5%. |
 | `HighApiLatency` | `P95_latency > 1.5s` for 3m | `warning` | P95 response latency exceeds 1.5s. |
 | `HighDiskUsage` | `disk_free < 15%` for 5m | `warning` | Disk free space below 15%. |
-| `DeadJvmInstance` | `up == 0` for 30s | `page` | Taskflow app instance unreachable. |
+| `DeadJvmInstance` | `up == 0` for 30s | `page` | Ryokai app instance unreachable. |
 | `TooManyLoginFailures` | `rate(login_failure) > 10/min` | `warning` | Potential brute-force attack detected. |
 
 ---
@@ -151,9 +151,9 @@ Alertmanager processes rules defined in `monitoring/prometheus/alerts.yml`:
 
 Grafana (`http://localhost:3000`) is auto-provisioned with credentials (`admin` / `${GRAFANA_ADMIN_PASSWORD}`):
 
-1. **Taskflow - Platform & System Health**:
+1. **Ryokai - Platform & System Health**:
    - Real-time CPU, JVM Heap, HTTP RPS, HikariCP pool, P95/P99 Latency, 4xx/5xx error rates.
-2. **Taskflow - Business KPIs & Usage**:
+2. **Ryokai - Business KPIs & Usage**:
    - Total registrations, login success vs failure rates, active WebSockets, task creation vs completion velocity, organization/project creation timelines.
 
 ---
@@ -162,7 +162,7 @@ Grafana (`http://localhost:3000`) is auto-provisioned with credentials (`admin` 
 
 ### How to Debug a Slow Request
 1. Open **Grafana** → Navigate to **Loki / Explore**.
-2. Filter logs for the slow request URL or user: `{service_name="taskflow"} |= "slow"`.
+2. Filter logs for the slow request URL or user: `{service_name="ryokai"} |= "slow"`.
 3. Copy the `traceId` from the JSON log line.
 4. Click the **TraceID** derived link directly in Grafana to open the trace in **Tempo**.
 5. View the waterfall diagram showing exact millisecond breakdown across Controller → Service → Database SQL query.
@@ -172,7 +172,7 @@ Grafana (`http://localhost:3000`) is auto-provisioned with credentials (`admin` 
 2. Call or add a meter method in `TaskMetrics.java`:
    ```java
    public void recordCustomEvent(String category) {
-       registry.counter("taskflow_custom_event_total", "category", category).increment();
+       registry.counter("ryokai_custom_event_total", "category", category).increment();
    }
    ```
 3. Prometheus will scrape the new metric automatically at `/actuator/prometheus`.

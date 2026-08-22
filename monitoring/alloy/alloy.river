@@ -1,4 +1,4 @@
-// Grafana Alloy log shipper configuration for Taskflow JSON logs
+// Grafana Alloy log shipper configuration for Ryokai JSON logs
 
 discovery.docker "containers" {
   host = "unix:///var/run/docker.sock"

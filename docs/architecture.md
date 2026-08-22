@@ -76,9 +76,9 @@ See **[ADR-010](adr/010-modular-monolith-refactoring.md)** for the full decision
 ### 2.1 Module Overview
 
 ```
-src/main/java/com/example/taskflow/
+src/main/java/com/example/ryokai/
 │
-├── TaskflowApplication.java       # Spring Boot entry point
+├── RyokaiApplication.java       # Spring Boot entry point
 │
 ├── app/                            # Bootstrap: GlobalExceptionHandler, configs
 ├── audit/                          # Audit events, security audit trail

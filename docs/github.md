@@ -6,7 +6,7 @@ repositories, PRs and commits are stored locally; webhooks keep them live.
 
 ## Status
 
-- [x] Backend module `com.example.taskflow.github` (domain / app / api / infrastructure)
+- [x] Backend module `com.example.ryokai.github` (domain / app / api / infrastructure)
 - [x] DB migration `V60__create_github_tables.sql` (applied to Supabase)
 - [x] Webhook endpoint with `X-Hub-Signature-256` HMAC verification
 - [x] JWT-protected integration API + frontend page `/app/github`

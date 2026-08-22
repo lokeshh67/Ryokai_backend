@@ -1,7 +1,7 @@
 # GitHub Vision & Implementation Spec — Personal / Crew / Organization
 
 Status: living spec · Last updated: 2026-08-14
-Owner: Ryokai · Relates to: `com.example.taskflow.github`, `src/github`, `src/project`
+Owner: Ryokai · Relates to: `com.example.ryokai.github`, `src/github`, `src/project`
 
 ## 1. Product model
 

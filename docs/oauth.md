@@ -1,7 +1,7 @@
 # OAuth Login (Google + GitHub)
 
 OAuth 2.0 authorization-code login for Ryokai. Implemented server-side in the
-`identity` module (`com.example.taskflow.identity.oauth`), with two buttons on the
+`identity` module (`com.example.ryokai.identity.oauth`), with two buttons on the
 frontend login page. OAuth is deliberately **not** wired into Spring Security's
 `oauth2Login` — it reuses the existing JWT pipeline, so the authorization engine,
 refresh-token rotation, STOMP interceptor, rate limiting and audit trail behave
