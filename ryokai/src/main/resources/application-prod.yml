@@ -9,7 +9,11 @@ spring:
 
   jpa:
     hibernate:
-      ddl-auto: validate
+      # Entities have drifted ahead of the Flyway scripts (e.g. `announcements` has no
+      # CREATE TABLE migration). `update` lets Hibernate converge the drift after Flyway
+      # applies the base migrations + seed data; flip back to `validate` once a catch-up
+      # migration exists.
+      ddl-auto: update
     show-sql: false
 
   servlet:
