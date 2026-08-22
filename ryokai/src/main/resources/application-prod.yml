@@ -7,6 +7,11 @@ spring:
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
 
+  flyway:
+    # Neon's history already contains V59/V61 from an earlier deploy, so the
+    # re-admitted V56-V58/V60 must be applied out of order (backfilled).
+    out-of-order: true
+
   jpa:
     hibernate:
       # Entities have drifted ahead of the Flyway scripts (e.g. `announcements` has no
