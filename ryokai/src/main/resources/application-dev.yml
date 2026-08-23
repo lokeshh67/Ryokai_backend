@@ -1,0 +1,61 @@
+spring:
+  datasource:
+    # W09-C1: hardcoded DB password removed; set DB_PASSWORD locally (see README "Environment Variables")
+    url: ${DB_URL:}
+    username: ${DB_USERNAME:}
+    password: ${DB_PASSWORD:}
+
+  flyway:
+    # Local dev schema is Hibernate-managed (ddl-auto: update below); the Flyway
+    # chain targets fresh databases (prod/Neon, replay test). Baseline it instead
+    # if you ever want migrations to own the local schema too.
+    enabled: false
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        default_batch_fetch_size: 100
+    show-sql: true
+
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 50MB
+      file-size-threshold: 2KB
+      location: ${java.io.tmpdir}
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: ${MAIL_SMTP_AUTH:false}
+          starttls:
+            enable: ${MAIL_SMTP_STARTTLS:false}
+
+app:
+  seed-demo-data: true
+  super-admin:
+    email: ${SUPER_ADMIN_EMAIL:admin@demo}
+    password: ${SUPER_ADMIN_PASSWORD}
+  email:
+    enabled: ${EMAIL_ENABLED:false}
+    from: ${EMAIL_FROM:noreply@ryokai.local}
+    send-welcome: ${EMAIL_SEND_WELCOME:true}
+  frontend-url: ${FRONTEND_URL:http://localhost:5173}
+  password-reset:
+    expiry-minutes: 60
+    rate-limit-per-ip: 5
+
+jwt:
+  # W09-C1: hardcoded dev JWT secrets removed; set JWT_SECRET / JWT_REFRESH_SECRET locally (>=32 chars)
+  secret: ${JWT_SECRET}
+  refreshSecret: ${JWT_REFRESH_SECRET}
+
+logging:
+  file:
+    name: application.log

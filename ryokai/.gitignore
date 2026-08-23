@@ -31,7 +31,8 @@ build/
 
 ### VS Code ###
 .vscode/
-src/main/resources/application.yml
-src/main/resources/application-dev.yml
+# application.yml / application-dev.yml contain only ${ENV_VAR} placeholders — they MUST be
+# committed: Docker deploys build from git, and a missing base yml silently drops every
+# env-var mapping (OAuth, CORS) in production. Real secrets live in env vars / .env only.
 # Local environment overrides (never commit real credentials)
 **/.env
