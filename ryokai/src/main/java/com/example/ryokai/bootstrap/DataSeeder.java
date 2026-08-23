@@ -45,6 +45,13 @@ public class DataSeeder {
                                       com.example.ryokai.organization.rbac.infrastructure.persistence.ScopeRepository scopeRepository,
                                       org.springframework.transaction.support.TransactionTemplate transactionTemplate) {
         return args -> {
+            // Boot-time env presence report (values are never logged) — with no
+            // shell on the free tier, this is how the Render Logs tab shows what
+            // the container actually received.
+            logEnvPresence(env, "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET",
+                    "GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET",
+                    "BACKEND_BASE_URL", "FRONTEND_URL", "CORS_ALLOWED_ORIGINS",
+                    "APP_ADMIN_PASSWORD");
             transactionTemplate.execute(status -> {
             // ====================================================================
             // Always bootstrap: Permissions
@@ -168,5 +175,15 @@ public class DataSeeder {
             permissionRepository.save(permission);
             logger.info("Created permission: {}", code.name());
         }
+    }
+
+    private static void logEnvPresence(Environment env, String... keys) {
+        StringBuilder report = new StringBuilder("Env presence: ");
+        for (String key : keys) {
+            String value = env.getProperty(key);
+            String state = (value == null || value.isBlank()) ? "MISSING" : "set";
+            report.append(key).append('=').append(state).append(' ');
+        }
+        logger.info(report.toString().trim());
     }
 }

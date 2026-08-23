@@ -1,0 +1,416 @@
+2026-08-22 16:54:10.216 INFO  [restartedMain] [corrId=] c.example.ryokai.RyokaiApplication - Starting RyokaiApplication using Java 21.0.6 with PID 6496 (C:\Users\SEC\OneDrive\Desktop\Project\Ryokai\Ryokai_backend\ryokai\target\classes started by SEC in C:\Users\SEC\OneDrive\Desktop\Project\Ryokai\Ryokai_backend\ryokai)
+2026-08-22 16:54:10.219 INFO  [restartedMain] [corrId=] c.example.ryokai.RyokaiApplication - The following 1 profile is active: "dev"
+2026-08-22 16:54:10.275 INFO  [restartedMain] [corrId=] o.s.b.d.e.DevToolsPropertyDefaultsPostProcessor - Devtools property defaults active! Set 'spring.devtools.add-properties' to 'false' to disable
+2026-08-22 16:54:10.276 INFO  [restartedMain] [corrId=] o.s.b.d.e.DevToolsPropertyDefaultsPostProcessor - For additional web related logging consider setting the 'logging.level.web' property to 'DEBUG'
+2026-08-22 16:54:12.485 INFO  [restartedMain] [corrId=] o.s.d.r.c.RepositoryConfigurationDelegate - Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-08-22 16:54:12.883 INFO  [restartedMain] [corrId=] o.s.d.r.c.RepositoryConfigurationDelegate - Finished Spring Data repository scanning in 384 ms. Found 58 JPA repository interfaces.
+2026-08-22 16:54:16.785 INFO  [restartedMain] [corrId=] o.s.boot.tomcat.TomcatWebServer - Tomcat initialized with port 8080 (http)
+2026-08-22 16:54:16.818 INFO  [restartedMain] [corrId=] o.a.catalina.core.StandardService - Starting service [Tomcat]
+2026-08-22 16:54:16.819 INFO  [restartedMain] [corrId=] o.a.catalina.core.StandardEngine - Starting Servlet engine: [Apache Tomcat/11.0.15]
+2026-08-22 16:54:16.973 INFO  [restartedMain] [corrId=] o.s.b.w.c.s.WebApplicationContextInitializer - Root WebApplicationContext: initialization completed in 6696 ms
+2026-08-22 16:54:17.986 INFO  [restartedMain] [corrId=] org.hibernate.orm.jpa - HHH008540: Processing PersistenceUnitInfo [name: default]
+2026-08-22 16:54:18.178 INFO  [restartedMain] [corrId=] org.hibernate.orm.core - HHH000001: Hibernate ORM core version 7.2.0.Final
+2026-08-22 16:54:20.969 INFO  [restartedMain] [corrId=] o.s.o.j.p.SpringPersistenceUnitInfo - No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-08-22 16:54:21.141 INFO  [restartedMain] [corrId=] com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Starting...
+2026-08-22 16:54:25.917 INFO  [restartedMain] [corrId=] com.zaxxer.hikari.pool.HikariPool - HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@49dc4d54
+2026-08-22 16:54:25.920 INFO  [restartedMain] [corrId=] com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Start completed.
+2026-08-22 16:54:26.395 WARN  [restartedMain] [corrId=] org.hibernate.orm.deprecation - HHH90000025: PostgreSQLDialect does not need to be specified explicitly using 'hibernate.dialect' (remove the property setting and it will be selected by default)
+2026-08-22 16:54:27.711 INFO  [restartedMain] [corrId=] o.hibernate.orm.connections.pooling - HHH10001005: Database info:
+	Database JDBC URL [jdbc:postgresql://ep-patient-cherry-axgfce2s.c-4.us-east-2.aws.neon.tech/neondb?sslmode=require]
+	Database driver: PostgreSQL JDBC Driver
+	Database dialect: PostgreSQLDialect
+	Database version: 18.6
+	Default catalog/schema: neondb/public
+	Autocommit mode: undefined/unknown
+	Isolation level: READ_COMMITTED [default READ_COMMITTED]
+	JDBC fetch size: none
+	Pool: DataSourceConnectionProvider
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-08-22 16:54:36.667 INFO  [restartedMain] [corrId=] org.hibernate.orm.core - HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-08-22 16:54:40.990 WARN  [restartedMain] [corrId=] org.hibernate.orm.jdbc.warn - HHH000247: ErrorCode: 0, SQLState: 00000
+2026-08-22 16:54:40.990 WARN  [restartedMain] [corrId=] org.hibernate.orm.jdbc.warn - constraint "uq_github_commit" of relation "github_commits" does not exist, skipping
+2026-08-22 16:54:42.010 INFO  [restartedMain] [corrId=] o.s.o.j.LocalContainerEntityManagerFactoryBean - Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-08-22 16:54:42.405 INFO  [restartedMain] [corrId=] o.s.d.j.r.q.QueryEnhancerFactories - Hibernate is in classpath; If applicable, HQL parser will be used.
+2026-08-22 16:54:58.412 INFO  [restartedMain] [corrId=] o.s.s.c.a.a.c.InitializeUserDetailsBeanManagerConfigurer$InitializeUserDetailsManagerConfigurer - Global AuthenticationManager configured with UserDetailsService bean with name customUserDetailsService
+2026-08-22 16:55:10.401 INFO  [restartedMain] [corrId=] o.s.b.a.e.web.EndpointLinksResolver - Exposing 4 endpoints beneath base path '/actuator'
+2026-08-22 16:55:10.576 INFO  [restartedMain] [corrId=] o.s.m.s.b.SimpleBrokerMessageHandler - Starting...
+2026-08-22 16:55:10.592 INFO  [restartedMain] [corrId=] o.s.m.s.b.SimpleBrokerMessageHandler - BrokerAvailabilityEvent[available=true, SimpleBrokerMessageHandler [org.springframework.messaging.simp.broker.DefaultSubscriptionRegistry@4c5f1293]]
+2026-08-22 16:55:10.592 INFO  [restartedMain] [corrId=] o.s.m.s.b.SimpleBrokerMessageHandler - Started.
+2026-08-22 16:55:10.641 INFO  [restartedMain] [corrId=] o.s.boot.tomcat.TomcatWebServer - Tomcat started on port 8080 (http) with context path '/'
+2026-08-22 16:55:10.641 INFO  [restartedMain] [corrId=] o.s.s.config.TaskSchedulerRouter - More than one TaskScheduler bean exists within the context, and none is named 'taskScheduler'. Mark one of them as primary or name it 'taskScheduler' (possibly as an alias); or implement the SchedulingConfigurer interface and call ScheduledTaskRegistrar#setScheduler explicitly within the configureTasks() callback: [messageBrokerTaskScheduler, customMessageBrokerTaskScheduler]
+2026-08-22 16:55:10.656 INFO  [restartedMain] [corrId=] c.example.ryokai.RyokaiApplication - Started RyokaiApplication in 61.162 seconds (process running for 61.788)
+2026-08-22 16:55:47.950 INFO  [restartedMain] [corrId=] c.e.ryokai.bootstrap.DataSeeder - Created/Updated role: SUPER_ADMIN
+2026-08-22 16:55:47.956 WARN  [restartedMain] [corrId=] c.e.ryokai.bootstrap.DataSeeder - app.admin.password is not set - skipping Super Admin bootstrap. Set APP_ADMIN_PASSWORD to create the platform administrator.
+2026-08-22 16:56:10.532 INFO  [MessageBroker-1] [corrId=] o.s.w.s.c.WebSocketMessageBrokerStats - WebSocketSession[0 current WS(0)-HttpStream(0)-HttpPoll(0), 0 total, 0 closed abnormally (0 connect failure, 0 send limit, 0 transport error)], stompSubProtocol[processed CONNECT(0)-CONNECTED(0)-DISCONNECT(0)], stompBrokerRelay[null], inboundChannel[pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 0], outboundChannel[pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 0], sockJsScheduler[pool size = 1, active threads = 1, queued tasks = 0, completed tasks = 0]
+2026-08-22 17:03:47.954 INFO  [http-nio-8080-exec-1] [corrId=] o.a.c.c.C.[Tomcat].[localhost].[/] - Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-08-22 17:03:47.954 INFO  [http-nio-8080-exec-1] [corrId=] o.s.web.servlet.DispatcherServlet - Initializing Servlet 'dispatcherServlet'
+2026-08-22 17:03:47.970 INFO  [http-nio-8080-exec-1] [corrId=] o.s.web.servlet.DispatcherServlet - Completed initialization in 16 ms
+2026-08-22 17:26:10.536 INFO  [MessageBroker-1] [corrId=] o.s.w.s.c.WebSocketMessageBrokerStats - WebSocketSession[0 current WS(0)-HttpStream(0)-HttpPoll(0), 0 total, 0 closed abnormally (0 connect failure, 0 send limit, 0 transport error)], stompSubProtocol[processed CONNECT(0)-CONNECTED(0)-DISCONNECT(0)], stompBrokerRelay[null], inboundChannel[pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 0], outboundChannel[pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 0], sockJsScheduler[pool size = 2, active threads = 1, queued tasks = 0, completed tasks = 1]
+2026-08-22 17:56:10.553 INFO  [MessageBroker-1] [corrId=] o.s.w.s.c.WebSocketMessageBrokerStats - WebSocketSession[0 current WS(0)-HttpStream(0)-HttpPoll(0), 0 total, 0 closed abnormally (0 connect failure, 0 send limit, 0 transport error)], stompSubProtocol[processed CONNECT(0)-CONNECTED(0)-DISCONNECT(0)], stompBrokerRelay[null], inboundChannel[pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 0], outboundChannel[pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 0], sockJsScheduler[pool size = 3, active threads = 1, queued tasks = 0, completed tasks = 2]
+2026-08-22 18:12:58.400 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@42e9b366 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 18:13:08.419 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@7bc57d46 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 18:13:18.450 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@416aa975 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 18:13:18.451 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.HikariPool - HikariPool-1 - Thread starvation or clock leap detected (housekeeper delta=48s616ms326µs).
+2026-08-22 18:26:10.568 INFO  [MessageBroker-2] [corrId=] o.s.w.s.c.WebSocketMessageBrokerStats - WebSocketSession[0 current WS(0)-HttpStream(0)-HttpPoll(0), 0 total, 0 closed abnormally (0 connect failure, 0 send limit, 0 transport error)], stompSubProtocol[processed CONNECT(0)-CONNECTED(0)-DISCONNECT(0)], stompBrokerRelay[null], inboundChannel[pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 0], outboundChannel[pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 0], sockJsScheduler[pool size = 4, active threads = 1, queued tasks = 0, completed tasks = 3]
+2026-08-22 18:55:47.673 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@25e6d623 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 18:56:10.582 INFO  [MessageBroker-3] [corrId=] o.s.w.s.c.WebSocketMessageBrokerStats - WebSocketSession[0 current WS(0)-HttpStream(0)-HttpPoll(0), 0 total, 0 closed abnormally (0 connect failure, 0 send limit, 0 transport error)], stompSubProtocol[processed CONNECT(0)-CONNECTED(0)-DISCONNECT(0)], stompBrokerRelay[null], inboundChannel[pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 0], outboundChannel[pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 0], sockJsScheduler[pool size = 5, active threads = 1, queued tasks = 0, completed tasks = 4]
+2026-08-22 19:26:10.605 INFO  [MessageBroker-3] [corrId=] o.s.w.s.c.WebSocketMessageBrokerStats - WebSocketSession[0 current WS(0)-HttpStream(0)-HttpPoll(0), 0 total, 0 closed abnormally (0 connect failure, 0 send limit, 0 transport error)], stompSubProtocol[processed CONNECT(0)-CONNECTED(0)-DISCONNECT(0)], stompBrokerRelay[null], inboundChannel[pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 0], outboundChannel[pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 0], sockJsScheduler[pool size = 6, active threads = 1, queued tasks = 0, completed tasks = 5]
+2026-08-22 19:56:10.618 INFO  [MessageBroker-3] [corrId=] o.s.w.s.c.WebSocketMessageBrokerStats - WebSocketSession[0 current WS(0)-HttpStream(0)-HttpPoll(0), 0 total, 0 closed abnormally (0 connect failure, 0 send limit, 0 transport error)], stompSubProtocol[processed CONNECT(0)-CONNECTED(0)-DISCONNECT(0)], stompBrokerRelay[null], inboundChannel[pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 0], outboundChannel[pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 0], sockJsScheduler[pool size = 7, active threads = 1, queued tasks = 0, completed tasks = 6]
+2026-08-22 19:58:26.792 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@2a40a10b (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 19:58:36.802 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@7c297631 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 19:58:52.063 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@36dc3420 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 19:59:09.603 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@113be331 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 19:59:15.513 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@35810d7 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 20:00:12.420 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@905ef90 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 20:01:17.097 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@74025119 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 20:06:59.362 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@40ccfb9a (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 20:07:08.877 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@28f0c7ff (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 20:07:26.224 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@7620a41c (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 20:08:04.298 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@70188d56 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 20:09:14.479 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@7b637af6 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 20:09:21.315 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@24a9a95f (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 20:09:29.549 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@46d44e52 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 20:09:35.567 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@494aa0dd (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 20:09:43.263 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@a0abddb (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 20:12:20.576 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@360c8541 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 20:12:39.414 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@4113355d (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 20:13:54.655 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@5d510334 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 20:14:08.350 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@5e7a7a6c (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 20:14:22.141 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@292831f7 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 20:14:48.781 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@7a38959e (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 20:14:55.741 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@40bfdeaa (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 20:14:57.040 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@68df1173 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 20:15:04.144 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@47ae6787 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 20:15:05.671 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@845961 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 20:15:10.948 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@10c0848b (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 20:15:12.465 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@8ca548a (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 20:26:10.626 INFO  [MessageBroker-3] [corrId=] o.s.w.s.c.WebSocketMessageBrokerStats - WebSocketSession[0 current WS(0)-HttpStream(0)-HttpPoll(0), 0 total, 0 closed abnormally (0 connect failure, 0 send limit, 0 transport error)], stompSubProtocol[processed CONNECT(0)-CONNECTED(0)-DISCONNECT(0)], stompBrokerRelay[null], inboundChannel[pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 0], outboundChannel[pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 0], sockJsScheduler[pool size = 8, active threads = 1, queued tasks = 0, completed tasks = 7]
+2026-08-22 20:56:12.482 INFO  [MessageBroker-5] [corrId=] o.s.w.s.c.WebSocketMessageBrokerStats - WebSocketSession[0 current WS(0)-HttpStream(0)-HttpPoll(0), 0 total, 0 closed abnormally (0 connect failure, 0 send limit, 0 transport error)], stompSubProtocol[processed CONNECT(0)-CONNECTED(0)-DISCONNECT(0)], stompBrokerRelay[null], inboundChannel[pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 0], outboundChannel[pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 0], sockJsScheduler[pool size = 9, active threads = 1, queued tasks = 0, completed tasks = 8]
+2026-08-22 21:25:11.519 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@7c0b1cb8 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 21:25:11.564 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@506cf621 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 21:25:11.565 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.HikariPool - HikariPool-1 - Thread starvation or clock leap detected (housekeeper delta=6m23s849ms837µs900ns).
+2026-08-22 21:25:11.596 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@7d4edf99 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 21:25:11.641 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@5984e254 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 21:25:11.692 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@3dcc46d4 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 21:25:11.718 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@aa662b2 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 21:25:11.747 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@11fd668 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 21:25:11.772 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@7ff7125d (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 21:25:11.802 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@20521191 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 21:25:11.855 WARN  [HikariPool-1:housekeeper] [corrId=] com.zaxxer.hikari.pool.PoolBase - HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@195844db (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-08-22 21:32:19.390 INFO  [MessageBroker-5] [corrId=] o.s.w.s.c.WebSocketMessageBrokerStats - WebSocketSession[0 current WS(0)-HttpStream(0)-HttpPoll(0), 0 total, 0 closed abnormally (0 connect failure, 0 send limit, 0 transport error)], stompSubProtocol[processed CONNECT(0)-CONNECTED(0)-DISCONNECT(0)], stompBrokerRelay[null], inboundChannel[pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 0], outboundChannel[pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 0], sockJsScheduler[pool size = 10, active threads = 1, queued tasks = 0, completed tasks = 9]
+2026-08-22 21:40:22.596 INFO  [File Watcher] [corrId=] o.s.b.d.a.LocalDevToolsAutoConfiguration$RestartingClassPathChangeChangedEventListener - Restarting due to 1 class path change (0 additions, 0 deletions, 1 modification)
+2026-08-22 21:40:22.627 INFO  [Thread-1] [corrId=] o.s.boot.tomcat.GracefulShutdown - Commencing graceful shutdown. Waiting for active requests to complete
+2026-08-22 21:40:22.697 INFO  [tomcat-shutdown] [corrId=] o.s.boot.tomcat.GracefulShutdown - Graceful shutdown complete
+2026-08-22 21:40:22.710 INFO  [Thread-1] [corrId=] o.s.m.s.b.SimpleBrokerMessageHandler - Stopping...
+2026-08-22 21:40:22.712 INFO  [Thread-1] [corrId=] o.s.m.s.b.SimpleBrokerMessageHandler - BrokerAvailabilityEvent[available=false, SimpleBrokerMessageHandler [org.springframework.messaging.simp.broker.DefaultSubscriptionRegistry@4c5f1293]]
+2026-08-22 21:40:22.713 INFO  [Thread-1] [corrId=] o.s.m.s.b.SimpleBrokerMessageHandler - Stopped.
+2026-08-22 21:40:22.770 INFO  [Thread-1] [corrId=] o.s.o.j.LocalContainerEntityManagerFactoryBean - Closing JPA EntityManagerFactory for persistence unit 'default'
+2026-08-22 21:40:22.785 INFO  [Thread-1] [corrId=] com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Shutdown initiated...
+2026-08-22 21:40:25.723 INFO  [Thread-1] [corrId=] com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Shutdown completed.
+2026-08-22 22:48:39.324 INFO  [restartedMain] [corrId=] c.example.ryokai.RyokaiApplication - Starting RyokaiApplication using Java 21.0.6 with PID 20600 (C:\Users\SEC\OneDrive\Desktop\Project\Ryokai\Ryokai_backend\ryokai\target\classes started by SEC in C:\Users\SEC\OneDrive\Desktop\Project\Ryokai\Ryokai_backend\ryokai)
+2026-08-22 22:48:39.324 INFO  [restartedMain] [corrId=] c.example.ryokai.RyokaiApplication - The following 1 profile is active: "dev"
+2026-08-22 22:48:39.391 INFO  [restartedMain] [corrId=] o.s.b.d.e.DevToolsPropertyDefaultsPostProcessor - Devtools property defaults active! Set 'spring.devtools.add-properties' to 'false' to disable
+2026-08-22 22:48:39.391 INFO  [restartedMain] [corrId=] o.s.b.d.e.DevToolsPropertyDefaultsPostProcessor - For additional web related logging consider setting the 'logging.level.web' property to 'DEBUG'
+2026-08-22 22:48:41.962 INFO  [restartedMain] [corrId=] o.s.d.r.c.RepositoryConfigurationDelegate - Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-08-22 22:48:42.891 INFO  [restartedMain] [corrId=] o.s.d.r.c.RepositoryConfigurationDelegate - Finished Spring Data repository scanning in 892 ms. Found 58 JPA repository interfaces.
+2026-08-22 22:48:45.726 INFO  [restartedMain] [corrId=] o.s.boot.tomcat.TomcatWebServer - Tomcat initialized with port 8080 (http)
+2026-08-22 22:48:45.757 INFO  [restartedMain] [corrId=] o.a.catalina.core.StandardService - Starting service [Tomcat]
+2026-08-22 22:48:45.759 INFO  [restartedMain] [corrId=] o.a.catalina.core.StandardEngine - Starting Servlet engine: [Apache Tomcat/11.0.15]
+2026-08-22 22:48:45.912 INFO  [restartedMain] [corrId=] o.s.b.w.c.s.WebApplicationContextInitializer - Root WebApplicationContext: initialization completed in 6520 ms
+2026-08-22 22:48:47.310 INFO  [restartedMain] [corrId=] com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Starting...
+2026-08-22 22:48:52.814 INFO  [restartedMain] [corrId=] com.zaxxer.hikari.pool.HikariPool - HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@db23d7e
+2026-08-22 22:48:52.818 INFO  [restartedMain] [corrId=] com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Start completed.
+2026-08-22 22:48:53.434 INFO  [restartedMain] [corrId=] org.flywaydb.core.FlywayExecutor - Database: jdbc:postgresql://ep-patient-cherry-axgfce2s.c-4.us-east-2.aws.neon.tech/neondb?sslmode=require (PostgreSQL 18.6)
+2026-08-22 22:48:59.220 INFO  [restartedMain] [corrId=] o.f.c.i.s.JdbcTableSchemaHistory - Schema history table "public"."flyway_schema_history" does not exist yet
+2026-08-22 22:48:59.590 INFO  [restartedMain] [corrId=] o.f.core.internal.command.DbValidate - Successfully validated 66 migrations (execution time 00:01.223s)
+2026-08-22 22:49:03.669 ERROR [restartedMain] [corrId=] o.s.b.t.s.DeferredServletContainerInitializers - Error starting Tomcat context. Exception: org.springframework.beans.factory.UnsatisfiedDependencyException. Message: Error creating bean with name 'jwtAuthenticationFilter' defined in file [C:\Users\SEC\OneDrive\Desktop\Project\Ryokai\Ryokai_backend\ryokai\target\classes\com\example\ryokai\security\filters\JwtAuthenticationFilter.class]: Unsatisfied dependency expressed through constructor parameter 1: Error creating bean with name 'customUserDetailsService' defined in file [C:\Users\SEC\OneDrive\Desktop\Project\Ryokai\Ryokai_backend\ryokai\target\classes\com\example\ryokai\identity\application\CustomUserDetailsService.class]: Unsatisfied dependency expressed through constructor parameter 0: Error creating bean with name 'userRepository' defined in com.example.ryokai.user.infrastructure.persistence.UserRepository defined in @EnableJpaRepositories declared on DataJpaRepositoriesRegistrar.EnableJpaRepositoriesConfiguration: Cannot resolve reference to bean 'jpaSharedEM_entityManagerFactory' while setting bean property 'entityManager'
+2026-08-22 22:49:03.776 INFO  [restartedMain] [corrId=] o.a.catalina.core.StandardService - Stopping service [Tomcat]
+2026-08-22 22:49:03.789 WARN  [restartedMain] [corrId=] o.a.c.loader.WebappClassLoaderBase - The web application [ROOT] appears to have started a thread named [HikariPool-1:housekeeper] but has failed to stop it. This is very likely to create a memory leak. Stack trace of thread:
+ java.base/jdk.internal.misc.Unsafe.park(Native Method)
+ java.base/java.util.concurrent.locks.LockSupport.parkNanos(LockSupport.java:269)
+ java.base/java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.awaitNanos(AbstractQueuedSynchronizer.java:1763)
+ java.base/java.util.concurrent.ScheduledThreadPoolExecutor$DelayedWorkQueue.take(ScheduledThreadPoolExecutor.java:1182)
+ java.base/java.util.concurrent.ScheduledThreadPoolExecutor$DelayedWorkQueue.take(ScheduledThreadPoolExecutor.java:899)
+ java.base/java.util.concurrent.ThreadPoolExecutor.getTask(ThreadPoolExecutor.java:1070)
+ java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1130)
+ java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642)
+ java.base/java.lang.Thread.run(Thread.java:1583)
+2026-08-22 22:49:03.790 WARN  [restartedMain] [corrId=] o.a.c.loader.WebappClassLoaderBase - The web application [ROOT] appears to have started a thread named [HikariPool-1:connection-adder] but has failed to stop it. This is very likely to create a memory leak. Stack trace of thread:
+ java.base/sun.nio.ch.Net.poll(Native Method)
+ java.base/sun.nio.ch.NioSocketImpl.park(NioSocketImpl.java:191)
+ java.base/sun.nio.ch.NioSocketImpl.park(NioSocketImpl.java:201)
+ java.base/sun.nio.ch.NioSocketImpl.implRead(NioSocketImpl.java:309)
+ java.base/sun.nio.ch.NioSocketImpl.read(NioSocketImpl.java:346)
+ java.base/sun.nio.ch.NioSocketImpl$1.read(NioSocketImpl.java:796)
+ java.base/java.net.Socket$SocketInputStream.read(Socket.java:1099)
+ java.base/sun.security.ssl.SSLSocketInputRecord.read(SSLSocketInputRecord.java:489)
+ java.base/sun.security.ssl.SSLSocketInputRecord.readHeader(SSLSocketInputRecord.java:483)
+ java.base/sun.security.ssl.SSLSocketInputRecord.bytesInCompletePacket(SSLSocketInputRecord.java:70)
+ java.base/sun.security.ssl.SSLSocketImpl.readApplicationRecord(SSLSocketImpl.java:1461)
+ java.base/sun.security.ssl.SSLSocketImpl$AppInputStream.read(SSLSocketImpl.java:1066)
+ org.postgresql.core.VisibleBufferedInputStream.readMore(VisibleBufferedInputStream.java:192)
+ org.postgresql.core.VisibleBufferedInputStream.ensureBytes(VisibleBufferedInputStream.java:159)
+ org.postgresql.core.VisibleBufferedInputStream.ensureBytes(VisibleBufferedInputStream.java:144)
+ org.postgresql.core.VisibleBufferedInputStream.read(VisibleBufferedInputStream.java:76)
+ org.postgresql.core.PGStream.receiveChar(PGStream.java:477)
+ org.postgresql.core.v3.ConnectionFactoryImpl.doAuthentication(ConnectionFactoryImpl.java:745)
+ org.postgresql.core.v3.ConnectionFactoryImpl.tryConnect(ConnectionFactoryImpl.java:234)
+ org.postgresql.core.v3.ConnectionFactoryImpl.openConnectionImpl(ConnectionFactoryImpl.java:289)
+ org.postgresql.core.ConnectionFactory.openConnection(ConnectionFactory.java:57)
+ org.postgresql.jdbc.PgConnection.<init>(PgConnection.java:279)
+ org.postgresql.Driver.makeConnection(Driver.java:448)
+ org.postgresql.Driver.connect(Driver.java:298)
+ com.zaxxer.hikari.util.DriverDataSource.getConnection(DriverDataSource.java:144)
+ com.zaxxer.hikari.pool.PoolBase.newConnection(PoolBase.java:373)
+ com.zaxxer.hikari.pool.PoolBase.newPoolEntry(PoolBase.java:210)
+ com.zaxxer.hikari.pool.HikariPool.createPoolEntry(HikariPool.java:488)
+ com.zaxxer.hikari.pool.HikariPool$PoolEntryCreator.call(HikariPool.java:752)
+ com.zaxxer.hikari.pool.HikariPool$PoolEntryCreator.call(HikariPool.java:731)
+ java.base/java.util.concurrent.FutureTask.run(FutureTask.java:317)
+ java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144)
+ java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642)
+ java.base/java.lang.Thread.run(Thread.java:1583)
+2026-08-22 22:49:03.820 WARN  [restartedMain] [corrId=] o.s.b.w.s.s.c.AnnotationConfigServletWebServerApplicationContext - Exception encountered during context initialization - cancelling refresh attempt: org.springframework.context.ApplicationContextException: Unable to start web server
+2026-08-22 22:49:03.831 INFO  [restartedMain] [corrId=] com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Shutdown initiated...
+2026-08-22 22:49:05.718 INFO  [restartedMain] [corrId=] com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Shutdown completed.
+2026-08-22 22:49:05.755 INFO  [restartedMain] [corrId=] o.s.b.a.l.ConditionEvaluationReportLogger - 
+
+Error starting ApplicationContext. To display the condition evaluation report re-run your application with 'debug' enabled.
+2026-08-22 22:49:05.832 ERROR [restartedMain] [corrId=] o.s.boot.SpringApplication - Application run failed
+org.springframework.context.ApplicationContextException: Unable to start web server
+	at org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext.onRefresh(ServletWebServerApplicationContext.java:167)
+	at org.springframework.context.support.AbstractApplicationContext.refresh(AbstractApplicationContext.java:614)
+	at org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext.refresh(ServletWebServerApplicationContext.java:143)
+	at org.springframework.boot.SpringApplication.refresh(SpringApplication.java:756)
+	at org.springframework.boot.SpringApplication.refreshContext(SpringApplication.java:445)
+	at org.springframework.boot.SpringApplication.run(SpringApplication.java:321)
+	at org.springframework.boot.SpringApplication.run(SpringApplication.java:1365)
+	at org.springframework.boot.SpringApplication.run(SpringApplication.java:1354)
+	at com.example.ryokai.RyokaiApplication.main(RyokaiApplication.java:17)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.springframework.boot.devtools.restart.RestartLauncher.run(RestartLauncher.java:52)
+Caused by: org.springframework.boot.web.server.WebServerException: Unable to start embedded Tomcat
+	at org.springframework.boot.tomcat.TomcatWebServer.initialize(TomcatWebServer.java:150)
+	at org.springframework.boot.tomcat.TomcatWebServer.<init>(TomcatWebServer.java:110)
+	at org.springframework.boot.tomcat.servlet.TomcatServletWebServerFactory.getTomcatWebServer(TomcatServletWebServerFactory.java:408)
+	at org.springframework.boot.tomcat.servlet.TomcatServletWebServerFactory.getWebServer(TomcatServletWebServerFactory.java:166)
+	at org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext.createWebServer(ServletWebServerApplicationContext.java:190)
+	at org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext.onRefresh(ServletWebServerApplicationContext.java:164)
+	... 11 common frames omitted
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'jwtAuthenticationFilter' defined in file [C:\Users\SEC\OneDrive\Desktop\Project\Ryokai\Ryokai_backend\ryokai\target\classes\com\example\ryokai\security\filters\JwtAuthenticationFilter.class]: Unsatisfied dependency expressed through constructor parameter 1: Error creating bean with name 'customUserDetailsService' defined in file [C:\Users\SEC\OneDrive\Desktop\Project\Ryokai\Ryokai_backend\ryokai\target\classes\com\example\ryokai\identity\application\CustomUserDetailsService.class]: Unsatisfied dependency expressed through constructor parameter 0: Error creating bean with name 'userRepository' defined in com.example.ryokai.user.infrastructure.persistence.UserRepository defined in @EnableJpaRepositories declared on DataJpaRepositoriesRegistrar.EnableJpaRepositoriesConfiguration: Cannot resolve reference to bean 'jpaSharedEM_entityManagerFactory' while setting bean property 'entityManager'
+	at org.springframework.beans.factory.support.ConstructorResolver.createArgumentArray(ConstructorResolver.java:804)
+	at org.springframework.beans.factory.support.ConstructorResolver.autowireConstructor(ConstructorResolver.java:240)
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.autowireConstructor(AbstractAutowireCapableBeanFactory.java:1382)
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBeanInstance(AbstractAutowireCapableBeanFactory.java:1221)
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.doCreateBean(AbstractAutowireCapableBeanFactory.java:565)
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBean(AbstractAutowireCapableBeanFactory.java:525)
+	at org.springframework.beans.factory.support.AbstractBeanFactory.lambda$doGetBean$0(AbstractBeanFactory.java:333)
+	at org.springframework.beans.factory.support.DefaultSingletonBeanRegistry.getSingleton(DefaultSingletonBeanRegistry.java:371)
+	at org.springframework.beans.factory.support.AbstractBeanFactory.doGetBean(AbstractBeanFactory.java:331)
+	at org.springframework.beans.factory.support.AbstractBeanFactory.getBean(AbstractBeanFactory.java:201)
+	at org.springframework.boot.web.servlet.ServletContextInitializerBeans.getOrderedBeansOfType(ServletContextInitializerBeans.java:231)
+	at org.springframework.boot.web.servlet.ServletContextInitializerBeans.addAsRegistrationBean(ServletContextInitializerBeans.java:185)
+	at org.springframework.boot.web.servlet.ServletContextInitializerBeans.addAsRegistrationBean(ServletContextInitializerBeans.java:180)
+	at org.springframework.boot.web.servlet.ServletContextInitializerBeans.addAdaptableBeans(ServletContextInitializerBeans.java:165)
+	at org.springframework.boot.web.servlet.ServletContextInitializerBeans.<init>(ServletContextInitializerBeans.java:97)
+	at org.springframework.boot.web.context.servlet.WebApplicationContextInitializer.initialize(WebApplicationContextInitializer.java:53)
+	at org.springframework.boot.tomcat.servlet.DeferredServletContainerInitializers.onStartup(DeferredServletContainerInitializers.java:55)
+	at org.apache.catalina.core.StandardContext.startInternal(StandardContext.java:4416)
+	at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:164)
+	at org.apache.catalina.core.ContainerBase$StartChild.call(ContainerBase.java:1162)
+	at org.apache.catalina.core.ContainerBase$StartChild.call(ContainerBase.java:1158)
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:317)
+	at org.apache.tomcat.util.threads.InlineExecutorService.execute(InlineExecutorService.java:81)
+	at java.base/java.util.concurrent.AbstractExecutorService.submit(AbstractExecutorService.java:145)
+	at org.apache.catalina.core.ContainerBase.startInternal(ContainerBase.java:714)
+	at org.apache.catalina.core.StandardHost.startInternal(StandardHost.java:780)
+	at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:164)
+	at org.apache.catalina.core.ContainerBase$StartChild.call(ContainerBase.java:1162)
+	at org.apache.catalina.core.ContainerBase$StartChild.call(ContainerBase.java:1158)
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:317)
+	at org.apache.tomcat.util.threads.InlineExecutorService.execute(InlineExecutorService.java:81)
+	at java.base/java.util.concurrent.AbstractExecutorService.submit(AbstractExecutorService.java:145)
+	at org.apache.catalina.core.ContainerBase.startInternal(ContainerBase.java:714)
+	at org.apache.catalina.core.StandardEngine.startInternal(StandardEngine.java:201)
+	at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:164)
+	at org.apache.catalina.core.StandardService.startInternal(StandardService.java:410)
+	at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:164)
+	at org.apache.catalina.core.StandardServer.startInternal(StandardServer.java:864)
+	at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:164)
+	at org.apache.catalina.startup.Tomcat.start(Tomcat.java:435)
+	at org.springframework.boot.tomcat.TomcatWebServer.initialize(TomcatWebServer.java:131)
+	... 16 common frames omitted
+Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'customUserDetailsService' defined in file [C:\Users\SEC\OneDrive\Desktop\Project\Ryokai\Ryokai_backend\ryokai\target\classes\com\example\ryokai\identity\application\CustomUserDetailsService.class]: Unsatisfied dependency expressed through constructor parameter 0: Error creating bean with name 'userRepository' defined in com.example.ryokai.user.infrastructure.persistence.UserRepository defined in @EnableJpaRepositories declared on DataJpaRepositoriesRegistrar.EnableJpaRepositoriesConfiguration: Cannot resolve reference to bean 'jpaSharedEM_entityManagerFactory' while setting bean property 'entityManager'
+	at org.springframework.beans.factory.support.ConstructorResolver.createArgumentArray(ConstructorResolver.java:804)
+	at org.springframework.beans.factory.support.ConstructorResolver.autowireConstructor(ConstructorResolver.java:240)
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.autowireConstructor(AbstractAutowireCapableBeanFactory.java:1382)
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBeanInstance(AbstractAutowireCapableBeanFactory.java:1221)
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.doCreateBean(AbstractAutowireCapableBeanFactory.java:565)
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBean(AbstractAutowireCapableBeanFactory.java:525)
+	at org.springframework.beans.factory.support.AbstractBeanFactory.lambda$doGetBean$0(AbstractBeanFactory.java:333)
+	at org.springframework.beans.factory.support.DefaultSingletonBeanRegistry.getSingleton(DefaultSingletonBeanRegistry.java:371)
+	at org.springframework.beans.factory.support.AbstractBeanFactory.doGetBean(AbstractBeanFactory.java:331)
+	at org.springframework.beans.factory.support.AbstractBeanFactory.getBean(AbstractBeanFactory.java:201)
+	at org.springframework.beans.factory.support.DefaultListableBeanFactory.resolveBean(DefaultListableBeanFactory.java:1225)
+	at org.springframework.beans.factory.support.DefaultListableBeanFactory.doResolveDependency(DefaultListableBeanFactory.java:1704)
+	at org.springframework.beans.factory.support.DefaultListableBeanFactory.resolveDependency(DefaultListableBeanFactory.java:1651)
+	at org.springframework.beans.factory.support.ConstructorResolver.resolveAutowiredArgument(ConstructorResolver.java:912)
+	at org.springframework.beans.factory.support.ConstructorResolver.createArgumentArray(ConstructorResolver.java:791)
+	... 56 common frames omitted
+Caused by: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'userRepository' defined in com.example.ryokai.user.infrastructure.persistence.UserRepository defined in @EnableJpaRepositories declared on DataJpaRepositoriesRegistrar.EnableJpaRepositoriesConfiguration: Cannot resolve reference to bean 'jpaSharedEM_entityManagerFactory' while setting bean property 'entityManager'
+	at org.springframework.beans.factory.support.BeanDefinitionValueResolver.resolveReference(BeanDefinitionValueResolver.java:377)
+	at org.springframework.beans.factory.support.BeanDefinitionValueResolver.resolveValueIfNecessary(BeanDefinitionValueResolver.java:135)
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.applyPropertyValues(AbstractAutowireCapableBeanFactory.java:1712)
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.populateBean(AbstractAutowireCapableBeanFactory.java:1461)
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.doCreateBean(AbstractAutowireCapableBeanFactory.java:602)
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBean(AbstractAutowireCapableBeanFactory.java:525)
+	at org.springframework.beans.factory.support.AbstractBeanFactory.lambda$doGetBean$0(AbstractBeanFactory.java:333)
+	at org.springframework.beans.factory.support.DefaultSingletonBeanRegistry.getSingleton(DefaultSingletonBeanRegistry.java:371)
+	at org.springframework.beans.factory.support.AbstractBeanFactory.doGetBean(AbstractBeanFactory.java:331)
+	at org.springframework.beans.factory.support.AbstractBeanFactory.getBean(AbstractBeanFactory.java:201)
+	at org.springframework.beans.factory.support.DefaultListableBeanFactory.resolveBean(DefaultListableBeanFactory.java:1225)
+	at org.springframework.beans.factory.support.DefaultListableBeanFactory.doResolveDependency(DefaultListableBeanFactory.java:1704)
+	at org.springframework.beans.factory.support.DefaultListableBeanFactory.resolveDependency(DefaultListableBeanFactory.java:1651)
+	at org.springframework.beans.factory.support.ConstructorResolver.resolveAutowiredArgument(ConstructorResolver.java:912)
+	at org.springframework.beans.factory.support.ConstructorResolver.createArgumentArray(ConstructorResolver.java:791)
+	... 70 common frames omitted
+Caused by: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'jpaSharedEM_entityManagerFactory': Cannot resolve reference to bean 'entityManagerFactory' while setting constructor argument
+	at org.springframework.beans.factory.support.BeanDefinitionValueResolver.resolveReference(BeanDefinitionValueResolver.java:377)
+	at org.springframework.beans.factory.support.BeanDefinitionValueResolver.resolveValueIfNecessary(BeanDefinitionValueResolver.java:135)
+	at org.springframework.beans.factory.support.ConstructorResolver.resolveConstructorArguments(ConstructorResolver.java:691)
+	at org.springframework.beans.factory.support.ConstructorResolver.instantiateUsingFactoryMethod(ConstructorResolver.java:513)
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.instantiateUsingFactoryMethod(AbstractAutowireCapableBeanFactory.java:1362)
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBeanInstance(AbstractAutowireCapableBeanFactory.java:1194)
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.doCreateBean(AbstractAutowireCapableBeanFactory.java:565)
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBean(AbstractAutowireCapableBeanFactory.java:525)
+	at org.springframework.beans.factory.support.AbstractBeanFactory.lambda$doGetBean$0(AbstractBeanFactory.java:333)
+	at org.springframework.beans.factory.support.DefaultSingletonBeanRegistry.getSingleton(DefaultSingletonBeanRegistry.java:371)
+	at org.springframework.beans.factory.support.AbstractBeanFactory.doGetBean(AbstractBeanFactory.java:331)
+	at org.springframework.beans.factory.support.AbstractBeanFactory.getBean(AbstractBeanFactory.java:201)
+	at org.springframework.beans.factory.support.BeanDefinitionValueResolver.resolveReference(BeanDefinitionValueResolver.java:356)
+	... 84 common frames omitted
+Caused by: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'flywayInitializer' defined in class path resource [org/springframework/boot/flyway/autoconfigure/FlywayAutoConfiguration$FlywayConfiguration.class]: Found non-empty schema(s) "public" but no schema history table. Use baseline() or set baselineOnMigrate to true to initialize the schema history table.
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.initializeBean(AbstractAutowireCapableBeanFactory.java:1817)
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.doCreateBean(AbstractAutowireCapableBeanFactory.java:603)
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBean(AbstractAutowireCapableBeanFactory.java:525)
+	at org.springframework.beans.factory.support.AbstractBeanFactory.lambda$doGetBean$0(AbstractBeanFactory.java:333)
+	at org.springframework.beans.factory.support.DefaultSingletonBeanRegistry.getSingleton(DefaultSingletonBeanRegistry.java:371)
+	at org.springframework.beans.factory.support.AbstractBeanFactory.doGetBean(AbstractBeanFactory.java:331)
+	at org.springframework.beans.factory.support.AbstractBeanFactory.getBean(AbstractBeanFactory.java:196)
+	at org.springframework.beans.factory.support.AbstractBeanFactory.doGetBean(AbstractBeanFactory.java:309)
+	at org.springframework.beans.factory.support.AbstractBeanFactory.getBean(AbstractBeanFactory.java:196)
+	at org.springframework.beans.factory.support.BeanDefinitionValueResolver.resolveReference(BeanDefinitionValueResolver.java:365)
+	... 96 common frames omitted
+Caused by: org.flywaydb.core.api.FlywayException: Found non-empty schema(s) "public" but no schema history table. Use baseline() or set baselineOnMigrate to true to initialize the schema history table.
+	at org.flywaydb.core.Flyway.lambda$migrate$3(Flyway.java:235)
+	at org.flywaydb.core.FlywayExecutor.execute(FlywayExecutor.java:240)
+	at org.flywaydb.core.Flyway.migrate(Flyway.java:186)
+	at org.springframework.boot.flyway.autoconfigure.FlywayMigrationInitializer.afterPropertiesSet(FlywayMigrationInitializer.java:67)
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.invokeInitMethods(AbstractAutowireCapableBeanFactory.java:1864)
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.initializeBean(AbstractAutowireCapableBeanFactory.java:1813)
+	... 105 common frames omitted
+2026-08-22 22:53:48.418 INFO  [restartedMain] [corrId=] c.example.ryokai.RyokaiApplication - Starting RyokaiApplication using Java 21.0.6 with PID 16380 (C:\Users\SEC\OneDrive\Desktop\Project\Ryokai\Ryokai_backend\ryokai\target\classes started by SEC in C:\Users\SEC\OneDrive\Desktop\Project\Ryokai\Ryokai_backend\ryokai)
+2026-08-22 22:53:48.418 INFO  [restartedMain] [corrId=] c.example.ryokai.RyokaiApplication - The following 1 profile is active: "dev"
+2026-08-22 22:53:48.490 INFO  [restartedMain] [corrId=] o.s.b.d.e.DevToolsPropertyDefaultsPostProcessor - Devtools property defaults active! Set 'spring.devtools.add-properties' to 'false' to disable
+2026-08-22 22:53:48.490 INFO  [restartedMain] [corrId=] o.s.b.d.e.DevToolsPropertyDefaultsPostProcessor - For additional web related logging consider setting the 'logging.level.web' property to 'DEBUG'
+2026-08-22 22:53:50.045 INFO  [restartedMain] [corrId=] o.s.d.r.c.RepositoryConfigurationDelegate - Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-08-22 22:53:50.390 INFO  [restartedMain] [corrId=] o.s.d.r.c.RepositoryConfigurationDelegate - Finished Spring Data repository scanning in 332 ms. Found 58 JPA repository interfaces.
+2026-08-22 22:53:52.582 INFO  [restartedMain] [corrId=] o.s.boot.tomcat.TomcatWebServer - Tomcat initialized with port 8080 (http)
+2026-08-22 22:53:52.595 INFO  [restartedMain] [corrId=] o.a.catalina.core.StandardService - Starting service [Tomcat]
+2026-08-22 22:53:52.598 INFO  [restartedMain] [corrId=] o.a.catalina.core.StandardEngine - Starting Servlet engine: [Apache Tomcat/11.0.15]
+2026-08-22 22:53:52.647 INFO  [restartedMain] [corrId=] o.s.b.w.c.s.WebApplicationContextInitializer - Root WebApplicationContext: initialization completed in 4155 ms
+2026-08-22 22:53:53.077 INFO  [restartedMain] [corrId=] org.hibernate.orm.jpa - HHH008540: Processing PersistenceUnitInfo [name: default]
+2026-08-22 22:53:53.162 INFO  [restartedMain] [corrId=] org.hibernate.orm.core - HHH000001: Hibernate ORM core version 7.2.0.Final
+2026-08-22 22:53:53.697 INFO  [restartedMain] [corrId=] o.s.o.j.p.SpringPersistenceUnitInfo - No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-08-22 22:53:53.745 INFO  [restartedMain] [corrId=] com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Starting...
+2026-08-22 22:53:58.340 INFO  [restartedMain] [corrId=] com.zaxxer.hikari.pool.HikariPool - HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@49daeac6
+2026-08-22 22:53:58.340 INFO  [restartedMain] [corrId=] com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Start completed.
+2026-08-22 22:53:58.789 WARN  [restartedMain] [corrId=] org.hibernate.orm.deprecation - HHH90000025: PostgreSQLDialect does not need to be specified explicitly using 'hibernate.dialect' (remove the property setting and it will be selected by default)
+2026-08-22 22:54:00.421 INFO  [restartedMain] [corrId=] o.hibernate.orm.connections.pooling - HHH10001005: Database info:
+	Database JDBC URL [jdbc:postgresql://ep-patient-cherry-axgfce2s.c-4.us-east-2.aws.neon.tech/neondb?sslmode=require]
+	Database driver: PostgreSQL JDBC Driver
+	Database dialect: PostgreSQLDialect
+	Database version: 18.6
+	Default catalog/schema: neondb/public
+	Autocommit mode: undefined/unknown
+	Isolation level: READ_COMMITTED [default READ_COMMITTED]
+	JDBC fetch size: none
+	Pool: DataSourceConnectionProvider
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-08-22 22:54:02.413 INFO  [restartedMain] [corrId=] org.hibernate.orm.core - HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-08-22 22:54:06.107 WARN  [restartedMain] [corrId=] org.hibernate.orm.jdbc.warn - HHH000247: ErrorCode: 0, SQLState: 00000
+2026-08-22 22:54:06.107 WARN  [restartedMain] [corrId=] org.hibernate.orm.jdbc.warn - constraint "uq_github_commit" of relation "github_commits" does not exist, skipping
+2026-08-22 22:54:07.043 INFO  [restartedMain] [corrId=] o.s.o.j.LocalContainerEntityManagerFactoryBean - Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-08-22 22:54:07.177 INFO  [restartedMain] [corrId=] o.s.d.j.r.q.QueryEnhancerFactories - Hibernate is in classpath; If applicable, HQL parser will be used.
+2026-08-22 22:54:10.489 INFO  [restartedMain] [corrId=] o.s.s.c.a.a.c.InitializeUserDetailsBeanManagerConfigurer$InitializeUserDetailsManagerConfigurer - Global AuthenticationManager configured with UserDetailsService bean with name customUserDetailsService
+2026-08-22 22:54:13.229 INFO  [restartedMain] [corrId=] o.s.b.a.e.web.EndpointLinksResolver - Exposing 4 endpoints beneath base path '/actuator'
+2026-08-22 22:54:13.321 INFO  [restartedMain] [corrId=] o.s.m.s.b.SimpleBrokerMessageHandler - Starting...
+2026-08-22 22:54:13.321 INFO  [restartedMain] [corrId=] o.s.m.s.b.SimpleBrokerMessageHandler - BrokerAvailabilityEvent[available=true, SimpleBrokerMessageHandler [org.springframework.messaging.simp.broker.DefaultSubscriptionRegistry@5f3f09a0]]
+2026-08-22 22:54:13.321 INFO  [restartedMain] [corrId=] o.s.m.s.b.SimpleBrokerMessageHandler - Started.
+2026-08-22 22:54:13.348 INFO  [restartedMain] [corrId=] o.s.boot.tomcat.TomcatWebServer - Tomcat started on port 8080 (http) with context path '/'
+2026-08-22 22:54:13.348 INFO  [restartedMain] [corrId=] o.s.s.config.TaskSchedulerRouter - More than one TaskScheduler bean exists within the context, and none is named 'taskScheduler'. Mark one of them as primary or name it 'taskScheduler' (possibly as an alias); or implement the SchedulingConfigurer interface and call ScheduledTaskRegistrar#setScheduler explicitly within the configureTasks() callback: [messageBrokerTaskScheduler, customMessageBrokerTaskScheduler]
+2026-08-22 22:54:13.365 INFO  [restartedMain] [corrId=] c.example.ryokai.RyokaiApplication - Started RyokaiApplication in 25.52 seconds (process running for 26.029)
+2026-08-22 22:54:57.353 INFO  [restartedMain] [corrId=] c.e.ryokai.bootstrap.DataSeeder - Created/Updated role: SUPER_ADMIN
+2026-08-22 22:54:57.354 WARN  [restartedMain] [corrId=] c.e.ryokai.bootstrap.DataSeeder - app.admin.password is not set - skipping Super Admin bootstrap. Set APP_ADMIN_PASSWORD to create the platform administrator.
+2026-08-22 22:55:13.297 INFO  [MessageBroker-1] [corrId=] o.s.w.s.c.WebSocketMessageBrokerStats - WebSocketSession[0 current WS(0)-HttpStream(0)-HttpPoll(0), 0 total, 0 closed abnormally (0 connect failure, 0 send limit, 0 transport error)], stompSubProtocol[processed CONNECT(0)-CONNECTED(0)-DISCONNECT(0)], stompBrokerRelay[null], inboundChannel[pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 0], outboundChannel[pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 0], sockJsScheduler[pool size = 1, active threads = 1, queued tasks = 0, completed tasks = 0]
+2026-08-22 22:55:16.500 INFO  [http-nio-8080-exec-3] [corrId=] o.a.c.c.C.[Tomcat].[localhost].[/] - Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-08-22 22:55:16.500 INFO  [http-nio-8080-exec-3] [corrId=] o.s.web.servlet.DispatcherServlet - Initializing Servlet 'dispatcherServlet'
+2026-08-22 22:55:16.505 INFO  [http-nio-8080-exec-3] [corrId=] o.s.web.servlet.DispatcherServlet - Completed initialization in 3 ms
+2026-08-22 22:55:30.529 INFO  [http-nio-8080-exec-4] [corrId=6cea3f36-a506-44fe-830c-b096d9e37f4d] c.e.r.i.o.a.OAuthServiceImpl - OAuth login success: provider=GITHUB userId=2
+2026-08-22 23:11:23.378 INFO  [File Watcher] [corrId=] o.s.b.d.a.LocalDevToolsAutoConfiguration$RestartingClassPathChangeChangedEventListener - Restarting due to 1 class path change (0 additions, 0 deletions, 1 modification)
+2026-08-22 23:11:23.394 INFO  [Thread-1] [corrId=] o.s.boot.tomcat.GracefulShutdown - Commencing graceful shutdown. Waiting for active requests to complete
+2026-08-22 23:11:23.429 INFO  [tomcat-shutdown] [corrId=] o.s.boot.tomcat.GracefulShutdown - Graceful shutdown complete
+2026-08-22 23:11:23.429 INFO  [Thread-1] [corrId=] o.s.m.s.b.SimpleBrokerMessageHandler - Stopping...
+2026-08-22 23:11:23.429 INFO  [Thread-1] [corrId=] o.s.m.s.b.SimpleBrokerMessageHandler - BrokerAvailabilityEvent[available=false, SimpleBrokerMessageHandler [org.springframework.messaging.simp.broker.DefaultSubscriptionRegistry@5f3f09a0]]
+2026-08-22 23:11:23.429 INFO  [Thread-1] [corrId=] o.s.m.s.b.SimpleBrokerMessageHandler - Stopped.
+2026-08-22 23:11:23.497 INFO  [Thread-1] [corrId=] o.s.o.j.LocalContainerEntityManagerFactoryBean - Closing JPA EntityManagerFactory for persistence unit 'default'
+2026-08-22 23:11:23.533 INFO  [Thread-1] [corrId=] com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Shutdown initiated...
+2026-08-22 23:11:28.164 INFO  [Thread-1] [corrId=] com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Shutdown completed.
+2026-08-22 23:11:28.408 INFO  [restartedMain] [corrId=] c.example.ryokai.RyokaiApplication - Starting RyokaiApplication using Java 21.0.6 with PID 16380 (C:\Users\SEC\OneDrive\Desktop\Project\Ryokai\Ryokai_backend\ryokai\target\classes started by SEC in C:\Users\SEC\OneDrive\Desktop\Project\Ryokai\Ryokai_backend\ryokai)
+2026-08-22 23:11:28.409 INFO  [restartedMain] [corrId=] c.example.ryokai.RyokaiApplication - The following 1 profile is active: "dev"
+2026-08-22 23:11:30.678 INFO  [restartedMain] [corrId=] o.s.d.r.c.RepositoryConfigurationDelegate - Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-08-22 23:11:31.261 INFO  [restartedMain] [corrId=] o.s.d.r.c.RepositoryConfigurationDelegate - Finished Spring Data repository scanning in 580 ms. Found 58 JPA repository interfaces.
+2026-08-22 23:11:32.041 INFO  [restartedMain] [corrId=] o.s.boot.tomcat.TomcatWebServer - Tomcat initialized with port 8080 (http)
+2026-08-22 23:11:32.048 INFO  [restartedMain] [corrId=] o.a.catalina.core.StandardService - Starting service [Tomcat]
+2026-08-22 23:11:32.048 INFO  [restartedMain] [corrId=] o.a.catalina.core.StandardEngine - Starting Servlet engine: [Apache Tomcat/11.0.15]
+2026-08-22 23:11:32.147 INFO  [restartedMain] [corrId=] o.s.b.w.c.s.WebApplicationContextInitializer - Root WebApplicationContext: initialization completed in 3736 ms
+2026-08-22 23:11:32.611 INFO  [restartedMain] [corrId=] org.hibernate.orm.jpa - HHH008540: Processing PersistenceUnitInfo [name: default]
+2026-08-22 23:11:32.744 INFO  [restartedMain] [corrId=] o.s.o.j.p.SpringPersistenceUnitInfo - No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-08-22 23:11:32.744 INFO  [restartedMain] [corrId=] com.zaxxer.hikari.HikariDataSource - HikariPool-2 - Starting...
+2026-08-22 23:11:38.136 INFO  [restartedMain] [corrId=] com.zaxxer.hikari.pool.HikariPool - HikariPool-2 - Added connection org.postgresql.jdbc.PgConnection@1738b991
+2026-08-22 23:11:38.137 INFO  [restartedMain] [corrId=] com.zaxxer.hikari.HikariDataSource - HikariPool-2 - Start completed.
+2026-08-22 23:11:38.451 WARN  [restartedMain] [corrId=] org.hibernate.orm.deprecation - HHH90000025: PostgreSQLDialect does not need to be specified explicitly using 'hibernate.dialect' (remove the property setting and it will be selected by default)
+2026-08-22 23:11:39.612 INFO  [restartedMain] [corrId=] o.hibernate.orm.connections.pooling - HHH10001005: Database info:
+	Database JDBC URL [jdbc:postgresql://ep-patient-cherry-axgfce2s.c-4.us-east-2.aws.neon.tech/neondb?sslmode=require]
+	Database driver: PostgreSQL JDBC Driver
+	Database dialect: PostgreSQLDialect
+	Database version: 18.6
+	Default catalog/schema: neondb/public
+	Autocommit mode: undefined/unknown
+	Isolation level: READ_COMMITTED [default READ_COMMITTED]
+	JDBC fetch size: none
+	Pool: DataSourceConnectionProvider
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-08-22 23:11:41.615 INFO  [restartedMain] [corrId=] org.hibernate.orm.core - HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-08-22 23:11:45.645 WARN  [restartedMain] [corrId=] org.hibernate.orm.jdbc.warn - HHH000247: ErrorCode: 0, SQLState: 00000
+2026-08-22 23:11:45.646 WARN  [restartedMain] [corrId=] org.hibernate.orm.jdbc.warn - constraint "uq_github_commit" of relation "github_commits" does not exist, skipping
+2026-08-22 23:11:46.527 INFO  [restartedMain] [corrId=] o.s.o.j.LocalContainerEntityManagerFactoryBean - Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-08-22 23:11:51.604 INFO  [restartedMain] [corrId=] o.s.s.c.a.a.c.InitializeUserDetailsBeanManagerConfigurer$InitializeUserDetailsManagerConfigurer - Global AuthenticationManager configured with UserDetailsService bean with name customUserDetailsService
+2026-08-22 23:11:56.645 INFO  [restartedMain] [corrId=] o.s.b.a.e.web.EndpointLinksResolver - Exposing 4 endpoints beneath base path '/actuator'
+2026-08-22 23:11:56.813 INFO  [restartedMain] [corrId=] o.s.m.s.b.SimpleBrokerMessageHandler - Starting...
+2026-08-22 23:11:56.814 INFO  [restartedMain] [corrId=] o.s.m.s.b.SimpleBrokerMessageHandler - BrokerAvailabilityEvent[available=true, SimpleBrokerMessageHandler [org.springframework.messaging.simp.broker.DefaultSubscriptionRegistry@72f8c84]]
+2026-08-22 23:11:56.818 INFO  [restartedMain] [corrId=] o.s.m.s.b.SimpleBrokerMessageHandler - Started.
+2026-08-22 23:11:56.828 INFO  [restartedMain] [corrId=] o.s.boot.tomcat.TomcatWebServer - Tomcat started on port 8080 (http) with context path '/'
+2026-08-22 23:11:56.846 INFO  [restartedMain] [corrId=] o.s.s.config.TaskSchedulerRouter - More than one TaskScheduler bean exists within the context, and none is named 'taskScheduler'. Mark one of them as primary or name it 'taskScheduler' (possibly as an alias); or implement the SchedulingConfigurer interface and call ScheduledTaskRegistrar#setScheduler explicitly within the configureTasks() callback: [messageBrokerTaskScheduler, customMessageBrokerTaskScheduler]
+2026-08-22 23:11:56.851 INFO  [restartedMain] [corrId=] c.example.ryokai.RyokaiApplication - Started RyokaiApplication in 28.557 seconds (process running for 1089.521)
+2026-08-22 23:12:00.717 INFO  [http-nio-8080-exec-1] [corrId=] o.a.c.c.C.[Tomcat].[localhost].[/] - Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-08-22 23:12:00.717 INFO  [http-nio-8080-exec-1] [corrId=] o.s.web.servlet.DispatcherServlet - Initializing Servlet 'dispatcherServlet'
+2026-08-22 23:12:00.730 INFO  [http-nio-8080-exec-1] [corrId=] o.s.web.servlet.DispatcherServlet - Completed initialization in 13 ms
+2026-08-22 23:12:33.871 INFO  [restartedMain] [corrId=] c.e.ryokai.bootstrap.DataSeeder - Created/Updated role: SUPER_ADMIN
+2026-08-22 23:12:33.872 WARN  [restartedMain] [corrId=] c.e.ryokai.bootstrap.DataSeeder - app.admin.password is not set - skipping Super Admin bootstrap. Set APP_ADMIN_PASSWORD to create the platform administrator.
+2026-08-22 23:12:34.183 INFO  [restartedMain] [corrId=] o.s.b.d.a.ConditionEvaluationDeltaLoggingListener - Condition evaluation unchanged
+2026-08-22 23:12:56.796 INFO  [MessageBroker-1] [corrId=] o.s.w.s.c.WebSocketMessageBrokerStats - WebSocketSession[0 current WS(0)-HttpStream(0)-HttpPoll(0), 10 total, 0 closed abnormally (0 connect failure, 0 send limit, 0 transport error)], stompSubProtocol[processed CONNECT(10)-CONNECTED(0)-DISCONNECT(0)], stompBrokerRelay[null], inboundChannel[pool size = 24, active threads = 0, queued tasks = 0, completed tasks = 30], outboundChannel[pool size = 10, active threads = 0, queued tasks = 0, completed tasks = 10], sockJsScheduler[pool size = 1, active threads = 1, queued tasks = 0, completed tasks = 0]
