@@ -49,6 +49,11 @@ jwt:
 
 app:
   frontend-url: ${FRONTEND_URL:}
+  security:
+    cors:
+      # Prod default so a missing/typo'd env var can't lock the frontend out;
+      # CORS_ALLOWED_ORIGINS (comma-separated) still overrides when set cleanly.
+      allowed-origins: ${CORS_ALLOWED_ORIGINS:https://ryokai-dev.vercel.app}
   email:
     enabled: ${EMAIL_ENABLED:}
     from: ${EMAIL_FROM:}

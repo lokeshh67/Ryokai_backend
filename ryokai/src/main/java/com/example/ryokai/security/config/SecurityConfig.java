@@ -80,6 +80,8 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
         List<String> origins = Arrays.stream(allowedOriginsRaw.split("\\s*,\\s*"))
+                .map(String::trim)                    // tolerate copy-paste spaces
+                .map(s -> s.replaceAll("/+$", ""))    // browsers send origins without a trailing slash
                 .filter(s -> !s.isBlank())
                 .collect(Collectors.toList());
         configuration.setAllowedOrigins(origins);
