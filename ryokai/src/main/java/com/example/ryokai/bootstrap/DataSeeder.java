@@ -42,6 +42,7 @@ public class DataSeeder {
                                       UserRepository userRepository,
                                       PasswordEncoder passwordEncoder,
                                       Environment env,
+                                      com.example.ryokai.identity.oauth.application.OAuthService oauthService,
                                       com.example.ryokai.organization.rbac.infrastructure.persistence.ScopeRepository scopeRepository,
                                       org.springframework.transaction.support.TransactionTemplate transactionTemplate) {
         return args -> {
@@ -52,6 +53,11 @@ public class DataSeeder {
                     "GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET",
                     "BACKEND_BASE_URL", "FRONTEND_URL", "CORS_ALLOWED_ORIGINS",
                     "APP_ADMIN_PASSWORD");
+            // Chain check: raw env var -> resolved yml property -> bound bean output.
+            logger.info("OAuth binding check: env.GOOGLE_CLIENT_ID={} property.app.oauth.google.client-id={} providerConfig={}",
+                    presenceState(env.getProperty("GOOGLE_CLIENT_ID")),
+                    presenceState(env.getProperty("app.oauth.google.client-id")),
+                    oauthService.providerConfig());
             transactionTemplate.execute(status -> {
             // ====================================================================
             // Always bootstrap: Permissions
@@ -180,10 +186,12 @@ public class DataSeeder {
     private static void logEnvPresence(Environment env, String... keys) {
         StringBuilder report = new StringBuilder("Env presence: ");
         for (String key : keys) {
-            String value = env.getProperty(key);
-            String state = (value == null || value.isBlank()) ? "MISSING" : "set";
-            report.append(key).append('=').append(state).append(' ');
+            report.append(key).append('=').append(presenceState(env.getProperty(key))).append(' ');
         }
         logger.info(report.toString().trim());
+    }
+
+    private static String presenceState(String value) {
+        return (value == null || value.isBlank()) ? "MISSING" : "set";
     }
 }
