@@ -1,1 +1,30 @@
-ryokai/logs/ryokai-dev.log
+# Logs
+ryokai/logs/
+*.log
+
+# Build & Dependencies
+ryokai/target/
+ryokai/.mvn/wrapper/maven-wrapper.jar
+target/
+build/
+
+# IDE configurations
+.idea/
+*.iws
+*.iml
+*.ipr
+.vscode/
+.project
+.classpath
+.settings/
+
+# Secrets / Environment files
+**/.env
+**/.env.local
+**/.env.*.local
+
+# OS Files
+Thumbs.db
+EHthumbs.db
+Desktop.ini
+.DS_Store
